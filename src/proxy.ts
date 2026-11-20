@@ -7,6 +7,7 @@ const PUBLIC_PATHS = [
   "/auth",
   "/setup",
   "/offline",
+  "/api/health",
   // Design preview with fixture data (src/app/dev). The page itself 404s in production.
   ...(process.env.NODE_ENV === "production" ? [] : ["/dev"]),
 ];
