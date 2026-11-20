@@ -4,6 +4,9 @@ import { and, count, eq, isNull, lte, sql, sum } from "drizzle-orm";
 import { ArrowRight, BookOpen, ChevronRight, Flame, Repeat, Sparkles, Zap } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
+import { ExamCard, PostingsCard, ProgressCard, QuickStats, SetupCard, YesterdayCard } from "@/components/views/home-view";
+import { currentPostings, nextExam, postingProgress, setupChecklist } from "@/server/learning/setup-status";
+import { listExams, listPostingsForUser } from "@/server/repos/profile";
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -94,6 +97,22 @@ async function Home() {
     .groupBy(topics.slug, topics.title, subjects.name, subjects.sortOrder)
     .orderBy(subjects.sortOrder);
 
+  // 6. Postings and upcoming exams (setup checklist).
+  const postings = await listPostingsForUser(user.id);
+  const exams = await listExams(user.id, { upcomingOnly: true });
+  const steps = setupChecklist({ displayName: profile?.name ?? null, postings, exams });
+  const stepsDone = steps.filter((s) => s.done).length;
+  const upcoming = nextExam(exams, now);
+  const exam = upcoming
+    ? {
+        title: upcoming.title,
+        subjectName: upcoming.subjectName,
+        daysLeft: upcoming.daysLeft,
+        dateLabel: new Date(`${upcoming.examDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" }),
+      }
+    : null;
+  const current = currentPostings(postings).map((p) => ({ postingName: p.postingName, subjectName: p.subjectName, progress: postingProgress(p, now) }));
+
   const nextLesson = lessonRows.find((l) => l.passed < l.total);
   const firstName = profile?.name?.split(" ")[0];
 
@@ -144,6 +163,19 @@ async function Home() {
         </div>
       </section>
 
+      {/* Next exam + current posting: compact tiles on phones, full cards from sm up. */}
+      <div className="sm:hidden">
+        <QuickStats exam={exam} current={current} />
+      </div>
+      <div className="hidden gap-4 sm:grid sm:grid-cols-2">
+        <ExamCard exam={exam} />
+        <PostingsCard current={current} />
+      </div>
+
+      {stepsDone < steps.length ? <SetupCard steps={steps} doneCount={stepsDone} /> : null}
+
+      <YesterdayCard />
+
       {/* Lessons */}
       {lessonRows.length > 0 ? (
         <Card className="p-0">
@@ -174,6 +206,8 @@ async function Home() {
           </ul>
         </Card>
       ) : null}
+
+      <ProgressCard />
 
       <Link
         href="/learn"

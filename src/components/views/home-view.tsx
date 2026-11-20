@@ -210,7 +210,7 @@ function SessionHero({
   );
 }
 
-function SetupCard({ steps, doneCount }: { steps: HomeViewProps["steps"]; doneCount: number }) {
+export function SetupCard({ steps, doneCount }: { steps: HomeViewProps["steps"]; doneCount: number }) {
   return (
     <Card className="p-0">
       <div className="flex items-center justify-between gap-4 px-4 pb-4 pt-4 sm:px-5 sm:pt-5">
@@ -261,7 +261,7 @@ const RECAP_SLOTS = [
   { title: "Needs another look", body: "Queued for today's recall", Icon: Repeat },
 ];
 
-function YesterdayCard() {
+export function YesterdayCard() {
   return (
     <Card className="p-0 sm:p-5">
       <div className="p-4 pb-0 sm:p-0">
@@ -295,7 +295,7 @@ function YesterdayCard() {
 }
 
 /** Two compact stat tiles shown under the hero on phones and tablets (the sidebar cards take over on desktop). */
-function QuickStats({ exam, current }: { exam: HomeViewProps["exam"]; current: HomeViewProps["current"] }) {
+export function QuickStats({ exam, current }: { exam: HomeViewProps["exam"]; current: HomeViewProps["current"] }) {
   const posting = current[0];
   const tile =
     "flex min-h-[7.25rem] flex-col rounded-card border border-border bg-surface p-4 shadow-sm transition-colors active:bg-surface-2";
@@ -353,7 +353,7 @@ function QuickStats({ exam, current }: { exam: HomeViewProps["exam"]; current: H
   );
 }
 
-function ExamCard({ exam }: { exam: HomeViewProps["exam"] }) {
+export function ExamCard({ exam }: { exam: HomeViewProps["exam"] }) {
   if (!exam) {
     return (
       <Card>
@@ -388,7 +388,7 @@ function ExamCard({ exam }: { exam: HomeViewProps["exam"] }) {
   );
 }
 
-function PostingsCard({ current }: { current: HomeViewProps["current"] }) {
+export function PostingsCard({ current }: { current: HomeViewProps["current"] }) {
   return (
     <Card>
       <div className="flex items-center justify-between">
@@ -431,7 +431,7 @@ function PostingsCard({ current }: { current: HomeViewProps["current"] }) {
   );
 }
 
-function ProgressCard() {
+export function ProgressCard() {
   return (
     <Card>
       <div className="flex items-center justify-between">
