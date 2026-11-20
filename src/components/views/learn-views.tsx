@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookOpenCheck, Check, CheckCircle2, ChevronLeft, ChevronRight, FileText, GitBranch, ListChecks, Lock, Network, ShieldCheck } from "lucide-react";
 import { SubjectIcon, TEMPLATE_LABEL } from "@/components/learn/subject-icon";
+import { GenerateLesson } from "@/components/learning/generate-lesson";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge, Card, CardHeader, Eyebrow, IconTile, Meter, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -411,11 +412,11 @@ export function TopicView({ data, lesson }: { data: TopicDetail; lesson?: Lesson
               </IconTile>
               <div className="min-w-0 flex-1">
                 <h2 id="lesson-title" className="text-[0.9375rem] font-semibold">
-                  Lesson not written yet
+                  No lesson yet
                 </h2>
                 <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
-                  When this lesson is added it will follow the structure below, with recall questions and flashcards
-                  after each part. Every claim is traceable to its source and labelled with how well it has been checked.
+                  MEDICO can write one now, following the structure below, with a short check after each part and a
+                  case at the end. It&apos;s labelled AI-drafted until checked against your textbooks.
                 </p>
               </div>
             </div>
@@ -432,6 +433,9 @@ export function TopicView({ data, lesson }: { data: TopicDetail; lesson?: Lesson
                 </li>
               ))}
             </ol>
+            <div className="border-t border-border bg-surface-2/40 p-4 sm:px-6">
+              <GenerateLesson slug={topic.slug} />
+            </div>
           </Card>
           )}
           <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">

@@ -1,0 +1,99 @@
+import "server-only";
+import { and, eq, gte, sum } from "drizzle-orm";
+import type { z } from "zod";
+import { db } from "@/server/db/client";
+import { aiUsage, userProfiles } from "@/server/db/schema";
+import { estimateCostUsd } from "./models";
+
+/**
+ * Minimal provider client (OpenAI Chat Completions with strict JSON-schema output).
+ * Kept behind this interface so the provider can change without touching features (D4).
+ */
+
+export class AiBudgetError extends Error {
+  constructor(public spentUsd: number, public limitUsd: number) {
+    super(`Monthly AI budget reached ($${spentUsd.toFixed(2)} of $${limitUsd.toFixed(2)}).`);
+  }
+}
+export class AiUnavailableError extends Error {}
+
+/** Refuse the call before spending anything if this month's estimate is at the user's ceiling. */
+export async function assertBudget(userId: string): Promise<void> {
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [[spent], [profile]] = await Promise.all([
+    db.select({ total: sum(aiUsage.costUsd) }).from(aiUsage).where(and(eq(aiUsage.userId, userId), gte(aiUsage.createdAt, monthStart))),
+    db.select({ limit: userProfiles.aiMonthlyBudgetUsd }).from(userProfiles).where(eq(userProfiles.userId, userId)),
+  ]);
+  const used = Number(spent?.total ?? 0);
+  const limit = Number(profile?.limit ?? 30);
+  if (used >= limit) throw new AiBudgetError(used, limit);
+}
+
+type Message = { role: "system" | "user" | "assistant"; content: string };
+
+/**
+ * Call a model and parse its output against `schema` (zod) after the provider enforced the
+ * equivalent JSON schema. Retries once on transient failure. Logs usage for the budget guard.
+ */
+export async function generateStructured<T extends z.ZodType>(opts: {
+  userId: string;
+  feature: string;
+  model: string;
+  messages: Message[];
+  name: string;
+  jsonSchema: Record<string, unknown>;
+  schema: T;
+  timeoutMs?: number;
+}): Promise<z.infer<T>> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new AiUnavailableError("OPENAI_API_KEY is not set.");
+  await assertBudget(opts.userId);
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 240_000),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: opts.model,
+          messages: opts.messages,
+          response_format: { type: "json_schema", json_schema: { name: opts.name, strict: true, schema: opts.jsonSchema } },
+        }),
+      });
+      const body = (await res.json()) as {
+        error?: { message: string };
+        usage?: { prompt_tokens: number; completion_tokens: number };
+        choices?: { message: { content: string | null; refusal?: string | null }; finish_reason: string }[];
+      };
+      const input = body.usage?.prompt_tokens ?? 0;
+      const output = body.usage?.completion_tokens ?? 0;
+      if (input || output) {
+        await db.insert(aiUsage).values({
+          userId: opts.userId,
+          feature: opts.feature,
+          model: opts.model,
+          inputTokens: input,
+          outputTokens: output,
+          costUsd: estimateCostUsd(opts.model, input, output).toFixed(6),
+        });
+      }
+      if (!res.ok || body.error) {
+        // 4xx (other than rate limits) won't succeed on retry.
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new AiUnavailableError(body.error?.message ?? `HTTP ${res.status}`);
+        throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+      }
+      const choice = body.choices?.[0];
+      if (!choice?.message.content) throw new AiUnavailableError(choice?.message.refusal ?? "Empty response");
+      if (choice.finish_reason === "length") throw new Error("Response was cut off (too long)");
+      return opts.schema.parse(JSON.parse(choice.message.content));
+    } catch (err) {
+      if (err instanceof AiUnavailableError || err instanceof AiBudgetError) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("AI request failed");
+}

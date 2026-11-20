@@ -689,3 +689,23 @@ export const streakDays = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] }), userOwnedPolicy("streak_days")],
 ).enableRLS();
+
+// ── AI usage (drives the monthly budget guard, §4.1) ──
+
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    feature: text("feature").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** Estimate from configured prices; the provider's invoice is the source of truth. */
+    costUsd: numeric("cost_usd", { precision: 10, scale: 6 }).notNull().default("0"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_usage_user_time_idx").on(t.userId, t.createdAt), userOwnedPolicy("ai_usage")],
+).enableRLS();
