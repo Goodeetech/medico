@@ -375,9 +375,9 @@ export async function finishRound(userId: string, correct: number, total: number
 
 // ───────────────────────────── Stats (header chips, Home) ─────────────────────────────
 
-export async function getLearnerStats(userId: string) {
+export async function getLearnerStats(userId: string, timeZone?: string) {
   const now = new Date();
-  const today = await localDay(userId, now);
+  const today = timeZone ? new Intl.DateTimeFormat("en-CA", { timeZone }).format(now) : await localDay(userId, now);
   const [[xpRow], days, due] = await Promise.all([
     db.select({ total: sum(xpTransactions.amount) }).from(xpTransactions).where(eq(xpTransactions.userId, userId)),
     db
