@@ -50,7 +50,7 @@ export async function sendCode(_prev: SignInState, formData: FormData): Promise<
   return {
     step: "code",
     email: parsed.data,
-    notice: "Check your email. Enter the code here, or open the link on this device.",
+    notice: "Check your email for your sign-in code and enter it below.",
   };
 }
 
