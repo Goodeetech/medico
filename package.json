@@ -11,9 +11,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:loop": "tsx --conditions=react-server tests/integration/learning-loop.int.mts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
+    "db:seed-content": "tsx scripts/seed-content.ts",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

@@ -6,12 +6,16 @@ import {
   Brain,
   CalendarClock,
   Check,
+  ChevronRight,
   Clock3,
+  Flame,
   History,
   Layers,
   Repeat,
+  Sparkles,
   Stethoscope,
   Target,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, Eyebrow, IconTile, Meter } from "@/components/ui/primitives";
@@ -26,6 +30,9 @@ export type HomeViewProps = {
   steps: { key: string; label: string; done: boolean }[];
   current: { postingName: string; subjectName: string; progress: number | null }[];
   exam: { title: string; dateLabel: string; subjectName: string | null; daysLeft: number } | null;
+  /** Live learning state (absent only in design previews of a brand-new account). */
+  learner?: { streak: number; totalXp: number; levelName: string; levelProgress: number; dueCount: number; todayDone: boolean };
+  lessons?: { slug: string; title: string; subjectName: string; total: number; passed: number }[];
 };
 
 /** The shape every daily session follows. Structure only — no learner data. */
@@ -37,7 +44,7 @@ const SESSION_FLOW = [
   { label: "Consolidate", Icon: Layers },
 ];
 
-export function HomeView({ dateLabel, greeting, firstName, dailyGoalMinutes, steps, current, exam }: HomeViewProps) {
+export function HomeView({ dateLabel, greeting, firstName, dailyGoalMinutes, steps, current, exam, learner, lessons = [] }: HomeViewProps) {
   const doneCount = steps.filter((s) => s.done).length;
   const setupDone = doneCount === steps.length;
   const focus = current.map((p) => p.postingName).join(" & ");
@@ -62,9 +69,11 @@ export function HomeView({ dateLabel, greeting, firstName, dailyGoalMinutes, ste
 
       <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4 sm:space-y-6">
-          <SessionHero focus={focus} minutes={dailyGoalMinutes} setupDone={setupDone} />
+          {learner ? <StatsStrip learner={learner} /> : null}
+          <SessionHero focus={focus} minutes={dailyGoalMinutes} setupDone={setupDone} dueCount={learner?.dueCount ?? 0} nextLesson={lessons.find((l) => l.passed < l.total) ?? null} />
           {/* Phones/tablets: compact two-up stats right under the hero. */}
           <QuickStats exam={exam} current={current} />
+          {lessons.length > 0 ? <ReadyToLearn lessons={lessons} /> : null}
           {!setupDone ? <SetupCard steps={steps} doneCount={doneCount} /> : null}
           <YesterdayCard />
         </div>
@@ -81,7 +90,19 @@ export function HomeView({ dateLabel, greeting, firstName, dailyGoalMinutes, ste
   );
 }
 
-function SessionHero({ focus, minutes, setupDone }: { focus: string; minutes: number; setupDone: boolean }) {
+function SessionHero({
+  focus,
+  minutes,
+  setupDone,
+  dueCount,
+  nextLesson,
+}: {
+  focus: string;
+  minutes: number;
+  setupDone: boolean;
+  dueCount: number;
+  nextLesson: { slug: string; title: string } | null;
+}) {
   return (
     <section
       aria-labelledby="today-title"
@@ -122,11 +143,21 @@ function SessionHero({ focus, minutes, setupDone }: { focus: string; minutes: nu
         {focus ? `Focus: ${focus}` : "Your study plan starts here"}
       </h2>
       <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/70 sm:mt-2 sm:text-[0.9375rem]">
-        <span className="sm:hidden">Recall, review, new learning and a clinical case, every day.</span>
-        <span className="hidden sm:inline">
-          Each session opens with a short recall of yesterday, clears what is due for review, then moves on to new
-          learning and a clinical case. Sessions open once your first topics have reviewed lessons.
-        </span>
+        {dueCount > 0 ? (
+          <>
+            <span className="font-medium text-white">
+              {dueCount} {dueCount === 1 ? "card is" : "cards are"} due.
+            </span>{" "}
+            Clear them first: a 2-minute rapid round locks in what you learned before it fades.
+          </>
+        ) : nextLesson ? (
+          <>
+            Nothing due right now. Keep going with <span className="font-medium text-white">{nextLesson.title}</span>, one
+            short part at a time.
+          </>
+        ) : (
+          <>Recall, review, new learning and a clinical case, sized to the time you have.</>
+        )}
       </p>
 
       <ol
@@ -148,11 +179,23 @@ function SessionHero({ focus, minutes, setupDone }: { focus: string; minutes: nu
 
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-7 sm:flex sm:flex-wrap">
         <Button asChild variant="inverse" className={setupDone ? "col-span-2 sm:col-auto" : undefined}>
-          <Link href="/learn">
-            <BookOpen aria-hidden />
-            <span className="sm:hidden">Curriculum</span>
-            <span className="hidden sm:inline">Browse curriculum</span>
-          </Link>
+          {dueCount > 0 ? (
+            <Link href="/round?size=5">
+              <Zap aria-hidden />
+              Rapid round
+            </Link>
+          ) : nextLesson ? (
+            <Link href={`/study/${nextLesson.slug}`}>
+              <BookOpen aria-hidden />
+              Continue
+            </Link>
+          ) : (
+            <Link href="/learn">
+              <BookOpen aria-hidden />
+              <span className="sm:hidden">Curriculum</span>
+              <span className="hidden sm:inline">Browse curriculum</span>
+            </Link>
+          )}
         </Button>
         {!setupDone ? (
           <Button asChild variant="inverse-ghost" className="ring-1 ring-inset ring-white/15 sm:ring-0">
@@ -422,6 +465,71 @@ function MiniScore({ tone, label, sublabel }: { tone: "primary" | "accent"; labe
       </div>
       <ProgressRing value={null} size={60} stroke={6} tone={tone} label={label} sublabel={sublabel} className="hidden xl:flex" />
     </>
+  );
+}
+
+function StatsStrip({ learner }: { learner: NonNullable<HomeViewProps["learner"]> }) {
+  const chip = "flex min-w-0 flex-1 items-center gap-2.5 rounded-card border border-border bg-surface px-3.5 py-3 shadow-xs";
+  return (
+    <div className="flex gap-2.5">
+      <div className={chip}>
+        <Flame className={cn("size-5 shrink-0", learner.streak > 0 ? "text-warning" : "text-subtle")} aria-hidden />
+        <div className="min-w-0">
+          <p className="text-base font-semibold leading-none tabular-nums">{learner.streak}</p>
+          <p className="mt-1 truncate text-[0.6875rem] text-muted">{learner.todayDone ? "streak · done today" : "day streak"}</p>
+        </div>
+      </div>
+      <div className={chip}>
+        <Sparkles className="size-5 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold leading-none tabular-nums">{learner.totalXp.toLocaleString("en-GB")} XP</p>
+          <Meter value={learner.levelProgress} className="mt-1.5 h-1" />
+          <p className="mt-1 truncate text-[0.6875rem] text-muted">{learner.levelName}</p>
+        </div>
+      </div>
+      <Link href="/round" className={cn(chip, "transition-colors active:bg-surface-2")}>
+        <Repeat className={cn("size-5 shrink-0", learner.dueCount > 0 ? "text-accent" : "text-subtle")} aria-hidden />
+        <div className="min-w-0">
+          <p className="text-base font-semibold leading-none tabular-nums">{learner.dueCount}</p>
+          <p className="mt-1 truncate text-[0.6875rem] text-muted">due now</p>
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+function ReadyToLearn({ lessons }: { lessons: NonNullable<HomeViewProps["lessons"]> }) {
+  return (
+    <Card className="p-0">
+      <div className="px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
+        <CardHeader icon={<BookOpen />} title="Ready to learn" description="Short parts, a quick check after each, then it joins your reviews." />
+      </div>
+      <ul className="divide-y divide-border border-t border-border">
+        {lessons.map((l) => {
+          const done = l.passed >= l.total;
+          return (
+            <li key={l.slug}>
+              <Link
+                href={done ? `/learn/topic/${l.slug}` : `/study/${l.slug}`}
+                className="group flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2 sm:px-5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{l.title}</p>
+                  <p className="text-xs text-muted">
+                    {l.subjectName} · {l.passed}/{l.total} parts
+                  </p>
+                  <Meter value={l.total ? l.passed / l.total : 0} className="mt-2 h-1" />
+                </div>
+                <span className={cn("text-xs font-semibold", done ? "text-success" : "text-primary")}>
+                  {done ? "Done" : l.passed > 0 ? "Continue" : "Start"}
+                </span>
+                <ChevronRight className="size-4 text-subtle transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

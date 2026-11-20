@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, FileText, GitBranch, ListChecks, Network, ShieldCheck } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Check, CheckCircle2, ChevronLeft, ChevronRight, FileText, GitBranch, ListChecks, Lock, Network, ShieldCheck } from "lucide-react";
 import { SubjectIcon, TEMPLATE_LABEL } from "@/components/learn/subject-icon";
-import { Badge, Card, CardHeader, Eyebrow, IconTile, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
+import { buttonVariants } from "@/components/ui/button";
+import { Badge, Card, CardHeader, Eyebrow, IconTile, Meter, PageHeader, SectionTitle, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 /* ───────────────────────────── Subjects ───────────────────────────── */
@@ -286,6 +287,7 @@ function Difficulty({ value, className }: { value: number; className?: string })
 type Relation = { slug: string; title: string; kind: string };
 export type TopicDetail = {
   topic: {
+    slug: string;
     title: string;
     summary: string | null;
     difficulty: number;
@@ -312,7 +314,63 @@ const LESSON_OUTLINE: Record<string, string[]> = {
   basic_science: ["Core principles", "Mechanisms", "Clinical relevance", "Common misconceptions"],
 };
 
-export function TopicView({ data }: { data: TopicDetail }) {
+export type LessonSummary = { sections: { title: string; status: "locked" | "open" | "passed" | "stuck" }[] };
+
+function LessonCard({ slug, lesson }: { slug: string; lesson: LessonSummary }) {
+  const passed = lesson.sections.filter((s) => s.status === "passed").length;
+  const total = lesson.sections.length;
+  const started = passed > 0;
+  const finished = passed === total;
+  return (
+    <Card className="overflow-hidden p-0">
+      <div className="flex items-center gap-3.5 p-4 sm:gap-4 sm:p-6">
+        <IconTile size="md" tone={finished ? "success" : "primary"} className="sm:size-12 sm:rounded-xl sm:[&_svg]:size-6">
+          {finished ? <CheckCircle2 /> : <BookOpenCheck />}
+        </IconTile>
+        <div className="min-w-0 flex-1">
+          <h2 id="lesson-title" className="text-[0.9375rem] font-semibold">
+            {finished ? "Lesson complete" : started ? "Continue the lesson" : "Start the lesson"}
+          </h2>
+          <p className="mt-0.5 text-[0.8125rem] text-muted">
+            {passed}/{total} parts unlocked · a short check after each part
+          </p>
+        </div>
+      </div>
+      <div className="px-4 sm:px-6">
+        <Meter value={total ? passed / total : 0} />
+      </div>
+      <ol className="mt-3 border-t border-border">
+        {lesson.sections.map((s, i) => (
+          <li key={s.title} className="flex items-center gap-3.5 border-b border-border px-4 py-3 last:border-0 sm:gap-4 sm:px-6">
+            <span
+              className={cn(
+                "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums ring-1 ring-inset",
+                s.status === "passed" && "bg-primary text-primary-foreground ring-transparent",
+                s.status === "open" && "bg-primary-soft text-primary-soft-fg ring-primary/20",
+                s.status === "stuck" && "bg-warning-soft text-warning ring-warning/20",
+                s.status === "locked" && "bg-surface-2 text-subtle ring-border",
+              )}
+            >
+              {s.status === "passed" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : s.status === "locked" ? <Lock className="size-3" aria-hidden /> : i + 1}
+            </span>
+            <span className={cn("text-sm", s.status === "locked" ? "text-muted" : "text-foreground-2")}>{s.title}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="border-t border-border bg-surface-2/40 p-4 sm:px-6">
+        <Link
+          href={finished ? "/round" : `/study/${slug}`}
+          className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+        >
+          {finished ? "Review it" : started ? "Continue" : "Start learning"}
+          <ArrowRight aria-hidden />
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+export function TopicView({ data, lesson }: { data: TopicDetail; lesson?: LessonSummary | null }) {
   const { topic } = data;
   const outline = LESSON_OUTLINE[topic.lessonTemplate] ?? LESSON_OUTLINE.clinical;
   const hasConnections = data.prerequisites.length + data.related.length + data.leadsTo.length > 0;
@@ -343,6 +401,9 @@ export function TopicView({ data }: { data: TopicDetail }) {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
         <section aria-labelledby="lesson-title" className="min-w-0">
+          {lesson ? (
+            <LessonCard slug={topic.slug} lesson={lesson} />
+          ) : (
           <Card className="p-0">
             <div className="flex items-start gap-3.5 p-4 sm:gap-4 sm:p-6">
               <IconTile size="md" className="sm:size-12 sm:rounded-xl sm:[&_svg]:size-6">
@@ -372,6 +433,7 @@ export function TopicView({ data }: { data: TopicDetail }) {
               ))}
             </ol>
           </Card>
+          )}
           <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
             <ShieldCheck className="size-3.5" aria-hidden />
             Unverified material is never shown as validated teaching content.

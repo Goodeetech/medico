@@ -7,6 +7,8 @@ import { HomeView } from "@/components/views/home-view";
 import { BackLink, LearnHeader, SubjectView, SubjectsView, TopicView } from "@/components/views/learn-views";
 import { ClinicalView, LibraryView, OsceView, ProgressView, ReviewView, TutorView } from "@/components/views/module-views";
 import { AppearanceSection, SettingsView } from "@/components/views/settings-view";
+import { LessonPlayer } from "@/components/learning/lesson-player";
+import { SAMPLE_LESSONS } from "@/server/content/sample-lessons";
 import * as fx from "../fixtures";
 
 /**
@@ -63,8 +65,42 @@ const SCREENS: Record<string, { path: string; render: () => React.ReactNode }> =
   },
 };
 
+/** Sample lesson rendered in the real player (submitting is disabled here: no session). */
+function samplePlayer(slug: string) {
+  const l = SAMPLE_LESSONS.find((x) => x.topicSlug === slug)!;
+  const q = (prefix: string) => (c: (typeof l.boss)[number], j: number) => ({
+    id: `${prefix}-${j}`,
+    tier: c.tier,
+    stem: c.stem,
+    explanation: c.explanation,
+    options: c.options.map((o, k) => ({ id: `${prefix}-${j}-${k}`, label: String.fromCharCode(65 + k), text: o.text, isCorrect: Boolean(o.correct), rationale: o.rationale })),
+  });
+  return (
+    <LessonPlayer
+      topic={{ id: "preview", slug, title: "Heart failure", subjectName: "Medicine" }}
+      intro={l.intro}
+      isSample
+      sections={l.sections.map((s, i) => ({
+        id: `s${i}`,
+        seq: i,
+        kind: s.kind,
+        title: s.title,
+        bodyMd: s.body,
+        status: i === 0 ? ("passed" as const) : i === 1 ? ("open" as const) : ("locked" as const),
+        attempts: 0,
+        checkpoint: s.checkpoint.map(q(`s${i}`)),
+      }))}
+      boss={l.boss.map(q("boss"))}
+    />
+  );
+}
+
+const FOCUS_SCREENS: Record<string, () => React.ReactNode> = {
+  study: () => samplePlayer("heart-failure"),
+};
+
 export function generateStaticParams() {
-  return Object.keys(SCREENS).map((screen) => ({ screen }));
+  return [...Object.keys(SCREENS), ...Object.keys(FOCUS_SCREENS)].map((screen) => ({ screen }));
 }
 
 export default function PreviewPage({ params }: PageProps<"/dev/preview/[screen]">) {
@@ -78,6 +114,7 @@ export default function PreviewPage({ params }: PageProps<"/dev/preview/[screen]
 
 async function PreviewScreen({ params }: { params: PageProps<"/dev/preview/[screen]">["params"] }) {
   const { screen } = await params;
+  if (FOCUS_SCREENS[screen]) return FOCUS_SCREENS[screen]();
   const entry = SCREENS[screen];
   if (!entry) notFound();
   return <AppShell pathname={entry.path}>{entry.render()}</AppShell>;

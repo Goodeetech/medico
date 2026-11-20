@@ -3,6 +3,7 @@ import { HomeSkeleton, HomeView } from "@/components/views/home-view";
 import { greetingFor } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth";
 import { currentPostings, nextExam, postingProgress, setupChecklist } from "@/server/learning/setup-status";
+import { getLearnerStats, listLessonsWithProgress } from "@/server/repos/learning";
 import { getOrCreateProfile, listExams, listPostingsForUser } from "@/server/repos/profile";
 
 export default function HomePage() {
@@ -15,10 +16,12 @@ export default function HomePage() {
 
 async function HomeContent() {
   const user = await getCurrentUser();
-  const [profile, postings, exams] = await Promise.all([
+  const [profile, postings, exams, stats, lessons] = await Promise.all([
     getOrCreateProfile(user.id),
     listPostingsForUser(user.id),
     listExams(user.id, { upcomingOnly: true }),
+    getLearnerStats(user.id),
+    listLessonsWithProgress(user.id),
   ]);
   const now = new Date();
   const exam = nextExam(exams, now);
@@ -34,6 +37,15 @@ async function HomeContent() {
       greeting={greetingFor(now, profile.timezone)}
       firstName={profile.displayName?.split(" ")[0]}
       dailyGoalMinutes={profile.dailyGoalMinutes}
+      learner={{
+        streak: stats.streak,
+        totalXp: stats.totalXp,
+        levelName: stats.level.name,
+        levelProgress: stats.level.progress,
+        dueCount: stats.dueCount,
+        todayDone: stats.todayDone,
+      }}
+      lessons={lessons}
       steps={setupChecklist({ displayName: profile.displayName, postings, exams })}
       current={currentPostings(postings).map((p) => ({
         postingName: p.postingName,

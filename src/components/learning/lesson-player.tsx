@@ -1,0 +1,335 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
+import { ArrowRight, BookOpen, Check, Flame, Lock, RotateCcw, Sparkles, Trophy, X } from "lucide-react";
+import { submitCheckpointAction } from "@/app/(app)/learn/actions";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { QuizCard, type QuizQuestion } from "./quiz-card";
+import { RichText } from "./rich-text";
+
+export type PlayerSection = {
+  id: string;
+  seq: number;
+  kind: string;
+  title: string;
+  bodyMd: string;
+  status: "locked" | "open" | "passed" | "stuck";
+  attempts: number;
+  checkpoint: QuizQuestion[];
+};
+
+type Phase = "read" | "quiz" | "result" | "boss" | "done";
+type Result = { passed: boolean; status: string; xp: number; correct: number; total: number; misses: QuizQuestion[] };
+
+const CHECKPOINT_SIZE = 3;
+
+/** Draw a checkpoint: always includes a why/mechanism question; a retry rotates the mix where the pool allows. */
+function drawCheckpoint(pool: QuizQuestion[], attempt: number): QuizQuestion[] {
+  if (pool.length <= CHECKPOINT_SIZE) return [...pool].sort((a, b) => a.tier - b.tier);
+  const rotated = pool.map((_, i) => pool[(i + attempt) % pool.length]);
+  const why = rotated.find((q) => q.tier >= 2)!;
+  const rest = rotated.filter((q) => q !== why).slice(0, CHECKPOINT_SIZE - 1);
+  return [...rest, why].sort((a, b) => a.tier - b.tier);
+}
+
+export function LessonPlayer({
+  topic,
+  intro,
+  isSample,
+  sections: initialSections,
+  boss,
+}: {
+  topic: { id: string; slug: string; title: string; subjectName: string };
+  intro: string | null;
+  isSample: boolean;
+  sections: PlayerSection[];
+  boss: QuizQuestion[];
+}) {
+  const [sections, setSections] = useState(initialSections);
+  const firstOpen = sections.findIndex((s) => s.status !== "passed");
+  const [index, setIndex] = useState(firstOpen === -1 ? sections.length : firstOpen);
+  const [phase, setPhase] = useState<Phase>(firstOpen === -1 ? (boss.length ? "boss" : "done") : "read");
+  const [attempt, setAttempt] = useState(0);
+  const [qIndex, setQIndex] = useState(0);
+  const [answers, setAnswers] = useState<{ questionId: string; optionId: string; responseMs: number; correct: boolean }[]>([]);
+  const [answered, setAnswered] = useState(false);
+  const [combo, setCombo] = useState(0);
+  const [sessionXp, setSessionXp] = useState(0);
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const section = sections[index];
+  const quiz = useMemo(() => (section ? drawCheckpoint(section.checkpoint, section.attempts + attempt) : []), [section, attempt]);
+  const passedCount = sections.filter((s) => s.status === "passed").length;
+  const progress = sections.length ? passedCount / sections.length : 1;
+
+  const startQuiz = () => {
+    setAnswers([]);
+    setQIndex(0);
+    setAnswered(false);
+    setPhase("quiz");
+  };
+
+  const onAnswer = (q: QuizQuestion) => (optionId: string, correct: boolean, responseMs: number) => {
+    setAnswered(true);
+    setCombo((c) => (correct ? c + 1 : 0));
+    setAnswers((a) => [...a, { questionId: q.id, optionId, responseMs, correct }]);
+  };
+
+  const next = () => {
+    if (qIndex + 1 < quiz.length) {
+      setQIndex(qIndex + 1);
+      setAnswered(false);
+      return;
+    }
+    // Last question answered: submit the checkpoint (the server re-grades and applies the gate).
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await submitCheckpointAction({
+          topicId: topic.id,
+          sectionId: section.id,
+          answers: answers.map(({ questionId, optionId, responseMs }) => ({ questionId, optionId, responseMs })),
+        });
+        const misses = quiz.filter((q) => res.results.some((r) => r.questionId === q.id && !r.correct));
+        setSessionXp((x) => x + res.xp);
+        setResult({ passed: res.status === "passed", status: res.status, xp: res.xp, correct: res.results.filter((r) => r.correct).length, total: res.results.length, misses });
+        setSections((ss) => ss.map((s, i) => (i === index ? { ...s, status: res.status as PlayerSection["status"], attempts: res.attempts } : s)));
+        setPhase("result");
+      } catch {
+        setError("Couldn't save your answers. Check your connection and try again.");
+      }
+    });
+  };
+
+  const afterResult = () => {
+    if (result?.passed) {
+      const nextIdx = index + 1;
+      if (nextIdx < sections.length) {
+        setIndex(nextIdx);
+        setAttempt(0);
+        setPhase("read");
+      } else {
+        setIndex(sections.length);
+        setPhase(boss.length ? "boss" : "done");
+      }
+    } else {
+      setAttempt((a) => a + 1);
+      setPhase("read");
+    }
+    setResult(null);
+    window.scrollTo({ top: 0 });
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      {/* Focus-mode header: close, progress, XP. */}
+      <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
+          <Link
+            href={`/learn/topic/${topic.slug}`}
+            aria-label="Close lesson"
+            className="-ml-1.5 flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-foreground"
+          >
+            <X className="size-5" aria-hidden />
+          </Link>
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Lesson progress">
+            <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.max(progress * 100, 3)}%` }} />
+          </div>
+          {combo >= 2 ? (
+            <span className="flex items-center gap-1 text-xs font-semibold tabular-nums text-warning animate-fade-in">
+              <Flame className="size-4" aria-hidden />×{combo}
+            </span>
+          ) : null}
+          <span className="flex items-center gap-1 text-xs font-semibold tabular-nums text-primary">
+            <Sparkles className="size-3.5" aria-hidden />
+            {sessionXp} XP
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-32 pt-6 sm:pt-8">
+        {phase === "read" && section ? (
+          <article key={`${section.id}-${attempt}`} className="animate-fade-up">
+            <p className="text-xs font-semibold uppercase tracking-[0.09em] text-primary">
+              Part {index + 1} of {sections.length} · {topic.title}
+            </p>
+            {index === 0 && intro && attempt === 0 ? <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">{intro}</p> : null}
+            <h1 className="mt-3 text-[1.5rem] font-semibold leading-tight tracking-[-0.02em]">{section.title}</h1>
+            {attempt > 0 || section.attempts > 0 ? (
+              <p className="mt-3 flex items-center gap-2 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm text-accent ring-1 ring-inset ring-accent/15">
+                <RotateCcw className="size-4 shrink-0" aria-hidden />
+                Let&apos;s look at it again. Focus on the parts you missed, then try a fresh check.
+              </p>
+            ) : null}
+            <RichText text={section.bodyMd} className="mt-5" />
+            {isSample ? (
+              <p className="mt-8 rounded-xl bg-warning-soft px-3.5 py-2.5 text-xs leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
+                AI-drafted sample lesson, not yet checked against your textbooks. Verify key facts with your references.
+              </p>
+            ) : null}
+          </article>
+        ) : null}
+
+        {phase === "quiz" && quiz[qIndex] ? (
+          <QuizCard
+            key={`${quiz[qIndex].id}-${attempt}`}
+            question={quiz[qIndex]}
+            onAnswer={onAnswer(quiz[qIndex])}
+            header={
+              <span className="text-xs font-medium tabular-nums text-muted">
+                Check {qIndex + 1} of {quiz.length}
+              </span>
+            }
+          />
+        ) : null}
+
+        {phase === "result" && result ? <CheckpointResult result={result} sectionTitle={section?.title ?? ""} /> : null}
+
+        {phase === "boss" ? <BossRound boss={boss} topicTitle={topic.title} onDone={() => setPhase("done")} /> : null}
+
+        {phase === "done" ? (
+          <div className="flex flex-col items-center pt-10 text-center animate-fade-up">
+            <div className="flex size-20 items-center justify-center rounded-full bg-primary-soft text-primary ring-8 ring-primary-soft/40">
+              <Trophy className="size-9" aria-hidden />
+            </div>
+            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">{topic.title}: all parts done</h1>
+            <p className="mt-2 max-w-sm text-[0.9375rem] leading-relaxed text-muted">
+              Everything you answered is now in your review queue. It comes back just before you&apos;d forget it.
+            </p>
+            <div className="mt-8 flex w-full max-w-xs flex-col gap-2.5">
+              <Button asChild size="lg">
+                <Link href="/round">Start a review round</Link>
+              </Button>
+              <Button asChild size="lg" variant="secondary">
+                <Link href="/learn">Choose another topic</Link>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {error ? (
+          <p role="alert" className="mt-4 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </main>
+
+      {/* Thumb-zone action bar */}
+      {phase === "read" || phase === "quiz" || phase === "result" ? (
+        <footer className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 backdrop-blur-xl">
+          <div className="mx-auto max-w-2xl px-4 py-3">
+            {phase === "read" ? (
+              <Button size="lg" className="w-full" onClick={startQuiz}>
+                <Check aria-hidden />
+                I&apos;ve got it: check me
+              </Button>
+            ) : null}
+            {phase === "quiz" ? (
+              <Button size="lg" className="w-full" onClick={next} disabled={!answered || pending}>
+                {pending ? "Saving…" : qIndex + 1 < quiz.length ? "Next" : "Finish check"}
+                {!pending ? <ArrowRight aria-hidden /> : null}
+              </Button>
+            ) : null}
+            {phase === "result" && result ? (
+              <Button size="lg" className="w-full" onClick={afterResult}>
+                {result.passed ? (index + 1 < sections.length ? "Unlock next part" : "Finish lesson") : "Review this part again"}
+                <ArrowRight aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+        </footer>
+      ) : null}
+    </div>
+  );
+}
+
+function CheckpointResult({ result, sectionTitle }: { result: Result; sectionTitle: string }) {
+  if (result.passed) {
+    return (
+      <div className="flex flex-col items-center pt-8 text-center animate-fade-up">
+        <div className="flex size-20 items-center justify-center rounded-full bg-success text-white shadow-lg ring-8 ring-success-soft">
+          <Check className="size-10" strokeWidth={3} aria-hidden />
+        </div>
+        <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">Part unlocked</h1>
+        <p className="mt-2 text-[0.9375rem] text-muted">
+          {result.correct}/{result.total} on “{sectionTitle}”
+        </p>
+        {result.xp > 0 ? (
+          <p className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-4 py-2 text-sm font-semibold text-primary-soft-fg">
+            <Sparkles className="size-4" aria-hidden />+{result.xp} XP
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+  return (
+    <div className="animate-fade-up pt-4">
+      <div className="flex items-center gap-3">
+        <div className="flex size-11 items-center justify-center rounded-full bg-accent-soft text-accent">
+          <BookOpen className="size-5" aria-hidden />
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold tracking-[-0.02em]">Nearly there</h1>
+          <p className="text-sm text-muted">
+            {result.correct}/{result.total} correct. Every answer must be right to unlock the next part.
+          </p>
+        </div>
+      </div>
+      {result.status === "stuck" ? (
+        <p className="mt-4 rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
+          This part is proving tricky. Re-read it slowly; when the AI tutor is switched on it will explain it a different way.
+        </p>
+      ) : null}
+      <h2 className="mt-6 text-sm font-semibold">What to focus on</h2>
+      <ul className="mt-3 space-y-3">
+        {result.misses.map((q) => (
+          <li key={q.id} className="rounded-xl border border-border bg-surface p-4 shadow-xs">
+            <p className="text-sm font-medium">{q.stem}</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{q.explanation}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 flex items-center gap-1.5 text-xs text-muted">
+        <Lock className="size-3.5" aria-hidden />
+        No XP lost. You&apos;ll get a fresh mix of questions next time.
+      </p>
+    </div>
+  );
+}
+
+function BossRound({ boss, topicTitle, onDone }: { boss: QuizQuestion[]; topicTitle: string; onDone: () => void }) {
+  const [i, setI] = useState(0);
+  const [answered, setAnswered] = useState(false);
+  const q = boss[i];
+  return (
+    <div>
+      <div className="mb-6 rounded-xl bg-brand-navy p-4 text-white ring-1 ring-white/5">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.09em] text-[#5fd8cb]">
+          <Trophy className="size-4" aria-hidden />
+          Boss round
+        </p>
+        <p className="mt-1 text-sm text-white/80">Put all of {topicTitle} together on a real-style case.</p>
+      </div>
+      <QuizCard key={q.id} question={q} onAnswer={() => setAnswered(true)} />
+      <div className={cn("mt-6", !answered && "invisible")}>
+        <Button
+          size="lg"
+          className="w-full"
+          onClick={() => {
+            if (i + 1 < boss.length) {
+              setI(i + 1);
+              setAnswered(false);
+            } else onDone();
+          }}
+        >
+          {i + 1 < boss.length ? "Next case" : "Finish"}
+          <ArrowRight aria-hidden />
+        </Button>
+      </div>
+    </div>
+  );
+}

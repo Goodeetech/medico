@@ -82,6 +82,7 @@ export const subjectDetail: SubjectDetail = {
 
 export const topicDetail: TopicDetail = {
   topic: {
+    slug: "heart-failure",
     title: "Heart failure",
     summary: null,
     difficulty: 3,
