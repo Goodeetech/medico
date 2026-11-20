@@ -38,7 +38,15 @@ export async function sendCode(_prev: SignInState, formData: FormData): Promise<
       emailRedirectTo: `${await siteOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
-  if (error) return { step: "email", error: error.message };
+  if (error) {
+    const rateLimited = error.status === 429 || /rate limit/i.test(error.message);
+    return {
+      step: "email",
+      error: rateLimited
+        ? "Too many sign-in emails were sent recently. Wait about an hour and try again, or use a code from an email you already received."
+        : error.message,
+    };
+  }
   return {
     step: "code",
     email: parsed.data,
