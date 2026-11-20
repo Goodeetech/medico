@@ -19,7 +19,36 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ ok: boolean; ms: number
   }
 }
 
-export async function GET() {
+/** `?deep=1`: run the Home page's read-only data functions for a blank random user and time each. */
+async function deepCheck() {
+  const { randomUUID } = await import("node:crypto");
+  const learning = await import("@/server/repos/learning");
+  const profile = await import("@/server/repos/profile");
+  const curriculum = await import("@/server/repos/curriculum");
+  const id = randomUUID();
+  const run = (name: string, fn: () => Promise<unknown>) =>
+    Promise.race([
+      timed(fn).then((r) => ({ name, ...r })),
+      new Promise<{ name: string; ok: false; ms: number; error: string }>((res) => setTimeout(() => res({ name, ok: false, ms: 10_000, error: "TIMEOUT" }), 10_000)),
+    ]);
+  const results = [];
+  for (const [name, fn] of [
+    ["listPostingsForUser", () => profile.listPostingsForUser(id)],
+    ["listExams", () => profile.listExams(id, { upcomingOnly: true })],
+    ["getLearnerStats", () => learning.getLearnerStats(id)],
+    ["listLessonsWithProgress", () => learning.listLessonsWithProgress(id)],
+    ["listSubjects", () => curriculum.listSubjects(id)],
+    ["countDue", () => learning.countDue(id)],
+  ] as const) {
+    results.push(await run(name, fn));
+  }
+  return results;
+}
+
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get("deep") === "1") {
+    return NextResponse.json({ deep: await deepCheck() }, { headers: { "Cache-Control": "no-store" } });
+  }
   const env = {
     supabaseUrl: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL),
     supabaseKey: Boolean(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
