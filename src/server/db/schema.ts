@@ -15,6 +15,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgPolicy,
@@ -330,4 +331,361 @@ export const exams = pgTable(
     ...timestamps,
   },
   (t) => [index("exams_user_date_idx").on(t.userId, t.examDate), userOwnedPolicy("exams")],
+).enableRLS();
+
+// ═════════════════════════ Phase 2: content & learning engine ═════════════════════════
+// See docs/ARCHITECTURE.md §2.3 (content), §2.5 (engine), §2.8 (motivation), §3.9 (gates).
+
+const NIL_UUID = sql`'00000000-0000-0000-0000-000000000000'::uuid`;
+
+export const contentStatus = pgEnum("content_status", [
+  "ai_draft",
+  "source_grounded",
+  "user_reviewed",
+  "expert_reviewed",
+  "flagged",
+  "retired",
+]);
+export const riskLevel = pgEnum("risk_level", ["normal", "high"]);
+export const questionType = pgEnum("question_type", ["mcq", "saq", "cloze", "mechanism", "compare", "vignette", "management"]);
+export const reviewItemType = pgEnum("review_item_type", ["flashcard", "question"]);
+export const sectionStatus = pgEnum("section_status", ["locked", "open", "passed", "stuck"]);
+export const topicStatus = pgEnum("topic_status", ["locked", "available", "in_progress", "learned_pending", "learned"]);
+export const attemptContext = pgEnum("attempt_context", ["checkpoint", "review", "rapid_round", "boss", "practice"]);
+
+// ── Content (catalogue when owner_id is null) ──
+
+export const lessons = pgTable(
+  "lessons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    version: integer("version").notNull().default(1),
+    status: contentStatus("status").notNull().default("ai_draft"),
+    /** Short plain-English hook shown before the lesson starts. */
+    intro: text("intro"),
+    generatedByModel: text("generated_by_model"),
+    ownerId: uuid("owner_id").references(() => authUsers.id, { onDelete: "cascade" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("lessons_topic_version_owner_uq").on(t.topicId, t.version, sql`coalesce(${t.ownerId}, ${NIL_UUID})`),
+    catalogueReadPolicy("lessons"),
+    ownerWritePolicy("lessons"),
+  ],
+).enableRLS();
+
+export const lessonSections = pgTable(
+  "lesson_sections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    seq: smallint("seq").notNull(),
+    /** definition, pathophysiology, presentation, investigations, management, pearls, ... */
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    bodyMd: text("body_md").notNull(),
+    riskLevel: riskLevel("risk_level").notNull().default("normal"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("lesson_sections_lesson_seq_uq").on(t.lessonId, t.seq), readOnlyPolicy("lesson_sections")],
+).enableRLS();
+
+export const knowledgePoints = pgTable(
+  "knowledge_points",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    lessonSectionId: uuid("lesson_section_id").references(() => lessonSections.id, { onDelete: "set null" }),
+    statement: text("statement").notNull(),
+    tierHint: smallint("tier_hint").notNull().default(1),
+    ownerId: uuid("owner_id").references(() => authUsers.id, { onDelete: "cascade" }),
+    ...timestamps,
+  },
+  (t) => [
+    index("knowledge_points_topic_idx").on(t.topicId),
+    check("knowledge_points_tier", sql`${t.tierHint} between 1 and 3`),
+    catalogueReadPolicy("knowledge_points"),
+    ownerWritePolicy("knowledge_points"),
+  ],
+).enableRLS();
+
+export const questions = pgTable(
+  "questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    knowledgePointId: uuid("knowledge_point_id").references(() => knowledgePoints.id, { onDelete: "set null" }),
+    /** Set when the question is a checkpoint for a lesson section (§3.9 gate 1). */
+    lessonSectionId: uuid("lesson_section_id").references(() => lessonSections.id, { onDelete: "set null" }),
+    type: questionType("type").notNull(),
+    /** 1 recall, 2 understanding, 3 application */
+    tier: smallint("tier").notNull(),
+    stem: text("stem").notNull(),
+    /** Model answer for free-text types (saq, cloze, mechanism, ...). */
+    answerText: text("answer_text"),
+    explanation: text("explanation").notNull(),
+    difficulty: smallint("difficulty").notNull().default(3),
+    status: contentStatus("status").notNull().default("ai_draft"),
+    generatedByModel: text("generated_by_model"),
+    ownerId: uuid("owner_id").references(() => authUsers.id, { onDelete: "cascade" }),
+    ...timestamps,
+  },
+  (t) => [
+    index("questions_topic_idx").on(t.topicId),
+    index("questions_section_idx").on(t.lessonSectionId),
+    check("questions_tier", sql`${t.tier} between 1 and 3`),
+    check("questions_difficulty", sql`${t.difficulty} between 1 and 5`),
+    catalogueReadPolicy("questions"),
+    ownerWritePolicy("questions"),
+  ],
+).enableRLS();
+
+export const questionOptions = pgTable(
+  "question_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    text: text("text").notNull(),
+    isCorrect: boolean("is_correct").notNull().default(false),
+    /** Why this option is right or wrong: shown as instant feedback. */
+    rationale: text("rationale"),
+    misconceptionTag: text("misconception_tag"),
+    sortOrder: smallint("sort_order").notNull().default(0),
+  },
+  (t) => [index("question_options_question_idx").on(t.questionId), readOnlyPolicy("question_options")],
+).enableRLS();
+
+export const flashcards = pgTable(
+  "flashcards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    knowledgePointId: uuid("knowledge_point_id").references(() => knowledgePoints.id, { onDelete: "set null" }),
+    front: text("front").notNull(),
+    back: text("back").notNull(),
+    cardType: text("card_type").notNull().default("basic"),
+    status: contentStatus("status").notNull().default("ai_draft"),
+    generatedByModel: text("generated_by_model"),
+    ownerId: uuid("owner_id").references(() => authUsers.id, { onDelete: "cascade" }),
+    ...timestamps,
+  },
+  (t) => [index("flashcards_topic_idx").on(t.topicId), catalogueReadPolicy("flashcards"), ownerWritePolicy("flashcards")],
+).enableRLS();
+
+// ── Spaced repetition: one FSRS card per user per item ──
+
+export const reviewItems = pgTable(
+  "review_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    itemType: reviewItemType("item_type").notNull(),
+    itemId: uuid("item_id").notNull(),
+    /** Denormalised so mastery and planning never join through content tables. */
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    tier: smallint("tier").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("review_items_user_item_uq").on(t.userId, t.itemType, t.itemId),
+    index("review_items_user_topic_idx").on(t.userId, t.topicId),
+    userOwnedPolicy("review_items"),
+  ],
+).enableRLS();
+
+export const reviewStates = pgTable(
+  "review_states",
+  {
+    reviewItemId: uuid("review_item_id")
+      .primaryKey()
+      .references(() => reviewItems.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    /** ts-fsrs State: 0 new, 1 learning, 2 review, 3 relearning */
+    state: smallint("state").notNull(),
+    due: timestamp("due", { withTimezone: true }).notNull(),
+    stability: real("stability").notNull(),
+    difficulty: real("difficulty").notNull(),
+    reps: integer("reps").notNull().default(0),
+    lapses: integer("lapses").notNull().default(0),
+    lastReview: timestamp("last_review", { withTimezone: true }),
+    firstLearnedAt: timestamp("first_learned_at", { withTimezone: true }),
+    isSuspended: boolean("is_suspended").notNull().default(false),
+    isLeech: boolean("is_leech").notNull().default(false),
+    /** Exact scheduler card (incl. FSRS-7 fields) for lossless rehydration; the columns above mirror it for indexing. */
+    fsrsCard: jsonb("fsrs_card").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    // "What is due for this user?" is a range scan on this partial index (§3.11).
+    index("review_states_user_due_idx").on(t.userId, t.due).where(sql`not ${t.isSuspended}`),
+    userOwnedPolicy("review_states"),
+  ],
+).enableRLS();
+
+/** Append-only: a card's state can always be rebuilt from its logs. */
+export const reviewLogs = pgTable(
+  "review_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reviewItemId: uuid("review_item_id")
+      .notNull()
+      .references(() => reviewItems.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull(),
+    rating: smallint("rating").notNull(),
+    stateBefore: smallint("state_before").notNull(),
+    dueBefore: timestamp("due_before", { withTimezone: true }),
+    stabilityBefore: real("stability_before"),
+    difficultyBefore: real("difficulty_before"),
+    scheduledDays: real("scheduled_days"),
+    responseMs: integer("response_ms"),
+    confidence: smallint("confidence"),
+    wasCorrect: boolean("was_correct"),
+    fsrsRevlog: jsonb("fsrs_revlog").notNull(),
+  },
+  (t) => [
+    index("review_logs_user_time_idx").on(t.userId, t.reviewedAt),
+    index("review_logs_item_idx").on(t.reviewItemId),
+    check("review_logs_rating", sql`${t.rating} between 1 and 4`),
+    userOwnedPolicy("review_logs"),
+  ],
+).enableRLS();
+
+export const questionAttempts = pgTable(
+  "question_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    context: attemptContext("context").notNull(),
+    selectedOptionId: uuid("selected_option_id").references(() => questionOptions.id, { onDelete: "set null" }),
+    answerText: text("answer_text"),
+    wasCorrect: boolean("was_correct").notNull(),
+    confidence: smallint("confidence"),
+    responseMs: integer("response_ms"),
+    aiFeedback: text("ai_feedback"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("question_attempts_user_time_idx").on(t.userId, t.createdAt), userOwnedPolicy("question_attempts")],
+).enableRLS();
+
+// ── Mastery gates (§3.9) ──
+
+export const sectionProgress = pgTable(
+  "section_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    lessonSectionId: uuid("lesson_section_id")
+      .notNull()
+      .references(() => lessonSections.id, { onDelete: "cascade" }),
+    status: sectionStatus("status").notNull().default("open"),
+    attempts: smallint("attempts").notNull().default(0),
+    passedAt: timestamp("passed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.lessonSectionId] }), userOwnedPolicy("section_progress")],
+).enableRLS();
+
+export const topicProgress = pgTable(
+  "topic_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    status: topicStatus("status").notNull().default("in_progress"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    teachBackScore: real("teach_back_score"),
+    vignettePassedAt: timestamp("vignette_passed_at", { withTimezone: true }),
+    delayedCheckDueAt: timestamp("delayed_check_due_at", { withTimezone: true }),
+    delayedCheckPassedAt: timestamp("delayed_check_passed_at", { withTimezone: true }),
+    learnedAt: timestamp("learned_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.topicId] }), userOwnedPolicy("topic_progress")],
+).enableRLS();
+
+export const gateOverrides = pgTable(
+  "gate_overrides",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    topicId: uuid("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "cascade" }),
+    gate: text("gate").notNull(),
+    reason: text("reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("gate_overrides_user_topic_idx").on(t.userId, t.topicId), userOwnedPolicy("gate_overrides")],
+).enableRLS();
+
+// ── Motivation (§2.8, §3.12) ──
+
+/** XP is a ledger, never a mutable counter. */
+export const xpTransactions = pgTable(
+  "xp_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    refType: text("ref_type"),
+    refId: uuid("ref_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("xp_transactions_user_time_idx").on(t.userId, t.createdAt), userOwnedPolicy("xp_transactions")],
+).enableRLS();
+
+export const streakDays = pgTable(
+  "streak_days",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    /** Local calendar date in the user's timezone. */
+    day: date("day").notNull(),
+    roundsCompleted: smallint("rounds_completed").notNull().default(0),
+    itemsAnswered: integer("items_answered").notNull().default(0),
+    qualified: boolean("qualified").notNull().default(false),
+    freezeUsed: boolean("freeze_used").notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] }), userOwnedPolicy("streak_days")],
 ).enableRLS();

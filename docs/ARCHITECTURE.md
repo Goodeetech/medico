@@ -298,8 +298,8 @@ Computed per topic and shown on the Progress page:
 **Topic weight:**
 
 ```
-posting_w  = 1.0 current posting · 0.6 other remaining major postings (Med/Surg/CM) · 0.3 completed postings
-exam_boost = 1 + 2 · e^(−days_to_exam / 14)        (for the exam's subject; 1 if no exam)
+posting_w  = 1.0 current posting · 0.9 upcoming final postings (Med/Surg/CM not yet completed; Final MB follows them directly) · 0.3 completed postings
+exam_boost = 1 + 2 · e^(−days_to_exam / 14)        (for the exam's subject; an exam with no subject, e.g. Final MB, boosts every subject; 1 if no exam)
 need       = 0.6 · (1 − AM) + 0.4 · (1 − CC_or_0.5)   (clinical part only for clinical topics)
 gate       = 0 (topic is locked and its unmet prerequisite is scheduled instead) if any prerequisite is below learned_pending (§3.9), unless overridden; else 1
 topic_priority = posting_w · exam_boost · need · gate
@@ -343,7 +343,7 @@ Learning is **gated**, not just prioritised. Three nested gates, all hard by def
    - a **delayed check** (the first spaced review, at least 24 h later) is passed. Until then the topic shows as *Learned · retention check pending* (`learned_pending`).
 
    `learned_pending` **already unlocks dependent topics**, so a foundation and the topic built on it (renal physiology → AKI) can be studied in the same session. If the delayed check is then failed, the topic drops back to `in_progress`, its dependants get a *foundation slipping* flag, and the foundation is re-queued first in the next plan. Work already done on the dependants is kept.
-3. **Prerequisite lock.** A topic is **locked** while any of its `prerequisite` topics is below `learned_pending`. The lock screen offers the missing foundation as a short lesson, so the path forward is always visible.
+3. **Prerequisite lock.** A topic is **locked** while any of its `prerequisite` topics is below `learned_pending`. A prerequisite that has **no playable content yet** does not lock anything (otherwise topics could be locked forever behind an empty lesson); it is shown as "recommended foundation" instead. The lock screen offers the missing foundation as a short lesson, so the path forward is always visible.
 
 **Overrides are deliberate and recorded.** The brief also requires that you stay in control, so a lock can be bypassed, but only with a two-step "I understand the risk, continue" action (never a single tap). Each override is logged in `gate_overrides`, the topic is labelled *advanced without foundation*, and the skipped prerequisite goes to the top of the next day's plan. MEDICO never silently lets you move on.
 
@@ -650,7 +650,8 @@ Levers already in the design: prompt caching, routing simple work to the small a
 | **D9** | Textbook licensing | Please confirm which textbooks/editions you legally own or have institutional access to as PDFs | — |
 | **D10** | First topics to seed (Phase 2) | Heart failure, AKI, fluid & electrolytes, shock, acute abdomen, inguinal hernia | Your choice, ideally what your current posting is teaching now |
 | **D11** | Planner inputs | Your **current posting**, posting dates and **upcoming exam dates** (MB finals, end-of-posting exams, OSCE) | — |
-| **D12** | Package manager / git | pnpm, and `git init` this folder with a private GitHub repo (needed for CI and backups) | npm · no remote |
+| **D12** | Package manager / git | **npm + local git repository. ✅ Done 2026-11-20** (baseline commit; no remote yet) | pnpm · private GitHub remote (needed later for CI and off-machine backups) |
+| **D14** | Phase order after Phase 2 | **Clinical simulator (Phase 4) and OSCE (Phase 5) move ahead of the knowledge base (Phase 3). ✅ Decided 2026-11-20** because Final MB follows the final postings directly. Cases are AI-written and labelled *not source-checked* until Phase 3 grounding lands | Original order (grounded cases, later practice) |
 | **D13** | Strictness of mastery gates (§3.9) | **Hard gates** with a deliberate, logged two-step override. **✅ Approved 2026-11-20** | Soft gates (priority penalty only) · no override at all |
 
 Once these are settled, Phase 1 begins.
