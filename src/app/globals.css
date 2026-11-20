@@ -1,0 +1,244 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * MEDICO design tokens.
+ * Deep navy + clinical teal on a cool off-white, with a calm neutral ramp.
+ * Every colour used in components comes from these variables so light and dark stay in sync.
+ */
+:root {
+  --background: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f2f4f7;
+  --surface-3: #e9ecf1;
+  --sidebar: #fbfbfc;
+  --foreground: #0b1526;
+  --foreground-2: #2a3547;
+  --muted: #5d6879;
+  --subtle: #8a94a4;
+  --border: #e5e8ed;
+  --border-strong: #d3d8e0;
+
+  --primary: #0f766e;
+  --primary-hover: #0d655e;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e7f4f2;
+  --primary-soft-fg: #0d655e;
+
+  --accent: #2f5fd0;
+  --accent-soft: #ebf0fc;
+  --success: #157a3c;
+  --success-soft: #e7f5ec;
+  --warning: #9a5a06;
+  --warning-soft: #fcf2e0;
+  --danger: #b4231b;
+  --danger-soft: #fcebe9;
+
+  --brand-navy: #0b1b33;
+  --brand-deep: #0b2a3c;
+  --ring: #0f766e;
+
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 16px -4px rgb(15 23 42 / 0.08);
+  --shadow-lg: 0 2px 4px rgb(15 23 42 / 0.04), 0 16px 40px -8px rgb(15 23 42 / 0.16);
+}
+
+.dark {
+  --background: #070c15;
+  --surface: #0c1420;
+  --surface-2: #111b2a;
+  --surface-3: #172335;
+  --sidebar: #09101a;
+  --foreground: #e7ecf3;
+  --foreground-2: #c4cdd9;
+  --muted: #8f9bad;
+  --subtle: #66738a;
+  --border: #1a2535;
+  --border-strong: #253348;
+
+  --primary: #2ec4b6;
+  --primary-hover: #4fd4c7;
+  --primary-foreground: #03201d;
+  --primary-soft: #0c2a2b;
+  --primary-soft-fg: #5fd8cb;
+
+  --accent: #7da3f5;
+  --accent-soft: #14213b;
+  --success: #4cc283;
+  --success-soft: #0e2a1d;
+  --warning: #e3a64f;
+  --warning-soft: #2e2110;
+  --danger: #f08a7f;
+  --danger-soft: #341614;
+
+  --brand-navy: #0b1a2e;
+  --brand-deep: #0a2a33;
+  --ring: #2ec4b6;
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px -6px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.3), 0 20px 48px -8px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-sidebar: var(--sidebar);
+  --color-foreground: var(--foreground);
+  --color-foreground-2: var(--foreground-2);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-fg: var(--primary-soft-fg);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-deep: var(--brand-deep);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, serif;
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --radius-card: 1rem;
+  --radius-control: 0.625rem;
+
+  --animate-fade-up: fade-up 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-sheet-up: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+  touch-action: manipulation; /* no double-tap zoom delay on taps */
+}
+
+@media (min-width: 768px) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* Installed as an app: no rubber-band or pull-to-refresh, like a native app. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
+/* Chrome-like controls shouldn't select text on long-press. */
+nav a,
+button,
+summary {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Long-form medical reading. */
+.prose-medico {
+  font-family: var(--font-source-serif), Georgia, serif;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  max-width: 68ch;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Faint grid used on brand surfaces. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

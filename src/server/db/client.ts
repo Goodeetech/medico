@@ -1,0 +1,36 @@
+import "server-only";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as schema from "./schema";
+
+export type Db = PostgresJsDatabase<typeof schema>;
+
+declare global {
+  var __medicoDb: Db | undefined;
+}
+
+export function isDatabaseConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL);
+}
+
+function createDb(): Db {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set. See README → Setup.");
+  // Supabase's transaction pooler does not support prepared statements.
+  const client = postgres(url, { prepare: false, max: 5 });
+  return drizzle({ client, schema });
+}
+
+/** Created on first use (not at import), so builds work without a database. One pool per process. */
+function getDb(): Db {
+  globalThis.__medicoDb ??= createDb();
+  return globalThis.__medicoDb;
+}
+
+export const db: Db = new Proxy({} as Db, {
+  get(_target, prop) {
+    const real = getDb();
+    const value = Reflect.get(real, prop, real);
+    return typeof value === "function" ? value.bind(real) : value;
+  },
+});
