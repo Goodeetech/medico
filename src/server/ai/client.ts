@@ -97,3 +97,92 @@ export async function generateStructured<T extends z.ZodType>(opts: {
   }
   throw lastError instanceof Error ? lastError : new Error("AI request failed");
 }
+
+/** Trusted medical sources the fact-checker may search (guidelines, peer-reviewed reference works, public-health bodies). */
+export const TRUSTED_MEDICAL_DOMAINS = [
+  "ncbi.nlm.nih.gov",
+  "nice.org.uk",
+  "who.int",
+  "cdc.gov",
+  "msdmanuals.com",
+  "nhs.uk",
+  "medlineplus.gov",
+  "ncdc.gov.ng",
+  "bmj.com",
+  "thelancet.com",
+  "nejm.org",
+  "ahajournals.org",
+  "escardio.org",
+  "kdigo.org",
+  "rcog.org.uk",
+  "sign.ac.uk",
+  "idsociety.org",
+  "uptodate.com",
+];
+
+/**
+ * Structured call with web search restricted to trusted domains (OpenAI Responses API).
+ * Same budget guard and usage logging as generateStructured.
+ */
+export async function generateStructuredWithSearch<T extends z.ZodType>(opts: {
+  userId: string;
+  feature: string;
+  model: string;
+  instructions: string;
+  input: string;
+  name: string;
+  jsonSchema: Record<string, unknown>;
+  schema: T;
+  domains?: string[];
+  timeoutMs?: number;
+}): Promise<z.infer<T>> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new AiUnavailableError("OPENAI_API_KEY is not set.");
+  await assertBudget(opts.userId);
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 180_000),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: opts.model,
+          instructions: opts.instructions,
+          input: opts.input,
+          tools: [{ type: "web_search", filters: { allowed_domains: opts.domains ?? TRUSTED_MEDICAL_DOMAINS } }],
+          text: { format: { type: "json_schema", name: opts.name, strict: true, schema: opts.jsonSchema } },
+        }),
+      });
+      const body = (await res.json()) as {
+        error?: { message: string };
+        usage?: { input_tokens: number; output_tokens: number };
+        output?: { type: string; content?: { type: string; text?: string; refusal?: string }[] }[];
+      };
+      const input = body.usage?.input_tokens ?? 0;
+      const output = body.usage?.output_tokens ?? 0;
+      if (input || output) {
+        await db.insert(aiUsage).values({
+          userId: opts.userId,
+          feature: opts.feature,
+          model: opts.model,
+          inputTokens: input,
+          outputTokens: output,
+          costUsd: estimateCostUsd(opts.model, input, output).toFixed(6),
+        });
+      }
+      if (!res.ok || body.error) {
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new AiUnavailableError(body.error?.message ?? `HTTP ${res.status}`);
+        throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+      }
+      const text = body.output?.find((o) => o.type === "message")?.content?.find((c) => c.type === "output_text")?.text;
+      if (!text) throw new AiUnavailableError("Empty response");
+      return opts.schema.parse(JSON.parse(text));
+    } catch (err) {
+      if (err instanceof AiUnavailableError || err instanceof AiBudgetError) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("AI request failed");
+}

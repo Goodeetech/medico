@@ -390,9 +390,28 @@ export const lessonSections = pgTable(
     title: text("title").notNull(),
     bodyMd: text("body_md").notNull(),
     riskLevel: riskLevel("risk_level").notNull().default("normal"),
+    /** Set when the section (text + its questions) was fact-checked against trusted sources. */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** verified · corrected · unverifiable */
+    checkResult: text("check_result"),
     ...timestamps,
   },
   (t) => [uniqueIndex("lesson_sections_lesson_seq_uq").on(t.lessonId, t.seq), readOnlyPolicy("lesson_sections")],
+).enableRLS();
+
+/** Trusted web sources a lesson section was checked against (shown as "Checked against"). */
+export const lessonSectionSources = pgTable(
+  "lesson_section_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lessonSectionId: uuid("lesson_section_id")
+      .notNull()
+      .references(() => lessonSections.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lesson_section_sources_section_idx").on(t.lessonSectionId), readOnlyPolicy("lesson_section_sources")],
 ).enableRLS();
 
 export const knowledgePoints = pgTable(

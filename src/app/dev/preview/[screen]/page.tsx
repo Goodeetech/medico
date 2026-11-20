@@ -79,7 +79,6 @@ function samplePlayer(slug: string) {
     <LessonPlayer
       topic={{ id: "preview", slug, title: "Heart failure", subjectName: "Medicine" }}
       intro={l.intro}
-      isSample
       sections={l.sections.map((s, i) => ({
         id: `s${i}`,
         seq: i,
@@ -89,6 +88,7 @@ function samplePlayer(slug: string) {
         status: i === 0 ? ("passed" as const) : i === 1 ? ("open" as const) : ("locked" as const),
         attempts: 0,
         checkpoint: s.checkpoint.map(q(`s${i}`)),
+        sources: [],
       }))}
       boss={l.boss.map(q("boss"))}
     />

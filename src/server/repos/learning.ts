@@ -3,6 +3,7 @@ import { and, asc, count, eq, inArray, isNull, lte, sql, sum } from "drizzle-orm
 import { db } from "@/server/db/client";
 import {
   flashcards,
+  lessonSectionSources,
   lessonSections,
   lessons,
   questionAttempts,
@@ -72,11 +73,16 @@ export async function getLessonPlayer(userId: string, topicSlug: string) {
   if (!lesson) return { topic, lesson: null, sections: [], boss: [] as PlayerQuestion[] };
 
   const sectionRows = await db
-    .select({ id: lessonSections.id, seq: lessonSections.seq, kind: lessonSections.kind, title: lessonSections.title, bodyMd: lessonSections.bodyMd })
+    .select({ id: lessonSections.id, seq: lessonSections.seq, kind: lessonSections.kind, title: lessonSections.title, bodyMd: lessonSections.bodyMd, checkResult: lessonSections.checkResult })
     .from(lessonSections)
     .where(eq(lessonSections.lessonId, lesson.id))
     .orderBy(asc(lessonSections.seq));
   const sectionIds = sectionRows.map((s) => s.id);
+
+  // Sources each section was fact-checked against (shown as "Checked against").
+  const sourceRows = sectionIds.length
+    ? await db.select({ sectionId: lessonSectionSources.lessonSectionId, title: lessonSectionSources.title, url: lessonSectionSources.url }).from(lessonSectionSources).where(inArray(lessonSectionSources.lessonSectionId, sectionIds))
+    : [];
 
   const [progress, pool, bossRows] = await Promise.all([
     sectionIds.length
@@ -102,6 +108,7 @@ export async function getLessonPlayer(userId: string, topicSlug: string) {
     lesson,
     sections: sectionRows.map((s, i) => ({
       ...s,
+      sources: sourceRows.filter((r) => r.sectionId === s.id).map((r) => ({ title: r.title, url: r.url })),
       status: statuses[i] as SectionStatus,
       attempts: progressBy.get(s.id)?.attempts ?? 0,
       checkpoint: pool.filter((p) => p.sectionId === s.id).map((p) => qMap.get(p.id)!).filter(Boolean),

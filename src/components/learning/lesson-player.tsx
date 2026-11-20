@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowRight, BookOpen, Check, Flame, Lock, RotateCcw, Sparkles, Trophy, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ExternalLink, Flame, Lock, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 import { submitCheckpointAction } from "@/app/(app)/learn/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,47 @@ export type PlayerSection = {
   status: "locked" | "open" | "passed" | "stuck";
   attempts: number;
   checkpoint: QuizQuestion[];
+  /** Trusted pages this part was fact-checked against. */
+  sources: { title: string; url: string }[];
 };
+
+/** "Checked against" list under each part: the trusted pages the content was verified with. */
+function CheckedAgainst({ sources }: { sources: { title: string; url: string }[] }) {
+  if (sources.length === 0) return null;
+  const host = (url: string) => {
+    try {
+      return new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      return url;
+    }
+  };
+  return (
+    <div className="mt-8 border-t border-border pt-4">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-success">
+        <ShieldCheck className="size-3.5" aria-hidden />
+        Checked against trusted sources
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {sources.map((s) => (
+          <li key={s.url}>
+            <a
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-start gap-1.5 text-xs leading-snug text-muted hover:text-foreground"
+            >
+              <ExternalLink className="mt-px size-3 shrink-0 text-subtle group-hover:text-foreground" aria-hidden />
+              <span className="min-w-0">
+                <span className="font-medium text-foreground-2 group-hover:underline">{s.title}</span>
+                <span className="text-subtle"> · {host(s.url)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 type Phase = "read" | "quiz" | "result" | "boss" | "done";
 type Result = { passed: boolean; status: string; xp: number; correct: number; total: number; misses: QuizQuestion[] };
@@ -37,13 +77,11 @@ function drawCheckpoint(pool: QuizQuestion[], attempt: number): QuizQuestion[] {
 export function LessonPlayer({
   topic,
   intro,
-  isSample,
   sections: initialSections,
   boss,
 }: {
   topic: { id: string; slug: string; title: string; subjectName: string };
   intro: string | null;
-  isSample: boolean;
   sections: PlayerSection[];
   boss: QuizQuestion[];
 }) {
@@ -166,11 +204,7 @@ export function LessonPlayer({
               </p>
             ) : null}
             <RichText text={section.bodyMd} className="mt-5" />
-            {isSample ? (
-              <p className="mt-8 rounded-xl bg-warning-soft px-3.5 py-2.5 text-xs leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
-                AI-drafted sample lesson, not yet checked against your textbooks. Verify key facts with your references.
-              </p>
-            ) : null}
+            <CheckedAgainst sources={section.sources} />
           </article>
         ) : null}
 

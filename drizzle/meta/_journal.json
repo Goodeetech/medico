@@ -22,6 +22,13 @@
       "when": 1795178612831,
       "tag": "0002_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795186596754,
+      "tag": "0003_section_sources",
+      "breakpoints": true
     }
   ]
 }

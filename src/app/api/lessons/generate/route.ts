@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await generateLessonForTopic(user.id, topic.id);
+    // Fact-checking is not run automatically (cost). It can be run manually: scripts/check-lessons.mts.
     return NextResponse.json(result);
   } catch (err) {
     if (err instanceof AiBudgetError) return NextResponse.json({ error: err.message }, { status: 402 });

@@ -24,7 +24,6 @@ async function Study({ params }: { params: PageProps<"/study/[slug]">["params"] 
     <LessonPlayer
       topic={{ id: data.topic.id, slug: data.topic.slug, title: data.topic.title, subjectName: data.topic.subjectName }}
       intro={data.lesson.intro}
-      isSample={data.lesson.status === "ai_draft"}
       sections={data.sections}
       boss={data.boss}
     />

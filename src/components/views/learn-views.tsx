@@ -416,7 +416,7 @@ export function TopicView({ data, lesson }: { data: TopicDetail; lesson?: Lesson
                 </h2>
                 <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
                   MEDICO can write one now, following the structure below, with a short check after each part and a
-                  case at the end. It&apos;s labelled AI-drafted until checked against your textbooks.
+                  case at the end. Every part is then fact-checked against trusted medical sources, with links.
                 </p>
               </div>
             </div>
