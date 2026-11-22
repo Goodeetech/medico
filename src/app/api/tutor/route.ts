@@ -28,19 +28,24 @@ export async function POST(request: Request) {
   let thread = parsed.data.threadId ? await getThread(user.id, parsed.data.threadId) : null;
   if (parsed.data.threadId && !thread) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const sectionId = thread ? thread.lessonSectionId : (parsed.data.sectionId ?? null);
-  const [section, learner] = await Promise.all([sectionId ? sectionContext(user.id, sectionId) : Promise.resolve(null), learnerCard(user.id)]);
+  // Context, learner card, budget and history are independent: fetch them together (time to first word).
+  const [section, learner, budget, history] = await Promise.all([
+    sectionId ? sectionContext(user.id, sectionId) : Promise.resolve(null),
+    learnerCard(user.id),
+    assertBudget(user.id).then(
+      () => null,
+      (err: unknown) => err,
+    ),
+    thread ? recentMessages(user.id, thread.id) : Promise.resolve([]),
+  ]);
+  if (budget instanceof AiBudgetError) return NextResponse.json({ error: budget.message }, { status: 402 });
+  if (budget) throw budget;
   if (sectionId && !section && !thread) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  try {
-    await assertBudget(user.id);
-  } catch (err) {
-    if (err instanceof AiBudgetError) return NextResponse.json({ error: err.message }, { status: 402 });
-    throw err;
-  }
-
   thread ??= await createThread(user.id, { title: message, lessonSectionId: section ? sectionId : null, topicId: section?.topicId ?? null });
-  const history = await recentMessages(user.id, thread.id);
-  await addMessage(user.id, thread.id, "user", message);
+  // Saving the question doesn't need to finish before the model starts.
+  const savedQuestion = addMessage(user.id, thread.id, "user", message);
+  savedQuestion.catch(() => {}); // handled below; this stops it counting as an unhandled rejection meanwhile
 
   const messages = [
     { role: "system" as const, content: TUTOR_SYSTEM },
@@ -55,13 +60,15 @@ export async function POST(request: Request) {
     async start(controller) {
       let reply = "";
       try {
-        for await (const delta of streamChat({ userId: user.id, feature: "tutor", model: MODELS.reasoning, reasoningEffort: "low", maxOutputTokens: 1800, messages, signal: request.signal })) {
+        for await (const delta of streamChat({ userId: user.id, feature: "tutor", model: MODELS.reasoning, reasoningEffort: "low", maxOutputTokens: 1800, messages, signal: request.signal, budgetChecked: true })) {
           reply += delta;
           controller.enqueue(encoder.encode(delta));
         }
+        await savedQuestion;
         if (reply.trim()) await addMessage(user.id, threadId, "assistant", reply);
         controller.close();
       } catch (err) {
+        await savedQuestion.catch(() => {});
         if (request.signal.aborted) return controller.close();
         console.error("tutor stream failed", err);
         const note = err instanceof AiUnavailableError ? "The AI service is unavailable right now." : "Sorry, I was interrupted. Please ask again.";

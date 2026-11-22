@@ -114,10 +114,12 @@ export async function* streamChat(opts: {
   signal?: AbortSignal;
   reasoningEffort?: "low" | "medium" | "high";
   maxOutputTokens?: number;
+  /** Set when the caller already ran assertBudget for this request. */
+  budgetChecked?: boolean;
 }): AsyncGenerator<string> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new AiUnavailableError("OPENAI_API_KEY is not set.");
-  await assertBudget(opts.userId);
+  if (!opts.budgetChecked) await assertBudget(opts.userId);
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
