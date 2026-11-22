@@ -483,6 +483,12 @@ student message ──► small model "disclosure mapper": which fact_keys does 
 - Total = Σ weight × awarded, computed in code. Domain scores use the brief's 10 domains.
 - Feedback: score, per-domain bars, missed questions (with *why they matter*), missed findings, incorrect assumptions, what went well, and the ideal approach. "Repeat case" replays the same script; "Variant" changes non-key details.
 
+### 5.3a As built (2026-11-22)
+- **Models:** question mapper and patient voice use the `fast` tier (`gpt-5.4-mini`, chosen by a timing test: ~1.1 s per call); the examiner uses the `reasoning` tier. Measured cost of a full case: **≈ $0.013** (7 patient turns + 1 marking call).
+- **Cases are versioned code** (`src/server/clinical/cases.ts`, validated by unit tests) while they are hand-curated; encounters reference them by slug + version. The case tables in §2.7 will be added when AI-generated cases arrive.
+- A message can carry several turn types (e.g. introduction + consent); disclosure uses the most specific one.
+- Judged awards require a verbatim quote of the student's words (checked in code, punctuation-insensitive).
+
 ### 5.4 Case supply
 - **10–15 hand-curated seed cases** (common Nigerian presentations: e.g. severe malaria, sickle cell crisis, typhoid perforation, DKA, heart failure, stroke, acute abdomen, obstructed labour referral, snakebite, tuberculosis), reviewed before being marked `user_reviewed`.
 - **AI-generated cases:** the reasoning model writes a case script from a topic plus retrieved sources. A validator then checks vitals and lab values for physiological plausibility (ranges, internal consistency such as anion gap) and checks the schema. The case enters as `ai_draft` and is labelled so in the library.

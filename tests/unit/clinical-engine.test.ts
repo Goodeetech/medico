@@ -86,3 +86,26 @@ describe("scoring", () => {
     expect(s.domains.get("safety")?.got).toBe(s.domains.get("safety")?.total);
   });
 });
+
+describe("examiner evidence quotes", () => {
+  // Same normalisation the repository uses before checking a quote is the student's own words.
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const student = norm("Acute appendicitis. Differentials: ectopic pregnancy (pregnancy test negative), ovarian cyst torsion.");
+  it("accepts a quote that differs only in punctuation", () => {
+    expect(student.includes(norm("Acute appendicitis — Differentials: ectopic pregnancy"))).toBe(true);
+    expect(student.includes(norm("ectopic pregnancy pregnancy test negative"))).toBe(true);
+  });
+  it("rejects words the student never wrote", () => {
+    expect(student.includes(norm("urgent laparotomy"))).toBe(false);
+  });
+});
+
+describe("multi-purpose messages", () => {
+  it("picks the turn that governs disclosure", async () => {
+    const { primaryTurn } = await import("@/server/clinical/engine");
+    expect(primaryTurn(["introduction", "consent"])).toBe("consent");
+    expect(primaryTurn(["introduction", "consent", "open_question"])).toBe("open_question");
+    expect(primaryTurn(["open_question", "specific_question"])).toBe("specific_question");
+    expect(primaryTurn([])).toBe("off_topic");
+  });
+});

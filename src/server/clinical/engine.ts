@@ -43,6 +43,12 @@ export function investigate(c: ClinicalCase, code: string): { name: string; resu
   return scripted ? { name: item.name, result: scripted.result, abnormal: scripted.abnormal } : { name: item.name, result: item.normal, abnormal: false };
 }
 
+/** The turn that governs disclosure when a message is several things at once (e.g. "hello… tell me more"). */
+export function primaryTurn(turns: TurnKind[]): TurnKind {
+  const order: TurnKind[] = ["specific_question", "open_question", "closing", "consent", "introduction", "empathy", "off_topic"];
+  return order.find((t) => turns.includes(t)) ?? "off_topic";
+}
+
 /* ───────────────────────────── Scoring ───────────────────────────── */
 
 export type EncounterLog = {
