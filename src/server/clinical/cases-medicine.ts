@@ -1,0 +1,341 @@
+/**
+ * Medicine clerking cases (fictional patients). Educational simulations, not clinical guidance.
+ * No drug doses: management is judged on principles; doses follow NSTG/BNF/hospital protocol.
+ */
+import type { ClinicalCase } from "./types";
+
+export const dka: ClinicalCase = {
+  slug: "vomiting-young-diabetic",
+  version: 1,
+  title: "Vomiting and fast breathing in a young woman with diabetes",
+  subject: "medicine",
+  topicSlug: "diabetic-emergencies",
+  difficulty: 3,
+  setting: "Medical emergency unit, Nigerian teaching hospital",
+  brief: "Amaka, 19, has been vomiting for two days and is breathing fast. Her mother brought her in. Take a focused history, examine her, investigate, then give your diagnosis and immediate plan.",
+  patient: {
+    name: "Amaka Obi",
+    age: 19,
+    sex: "female",
+    occupation: "First-year university student",
+    persona: "Tired, breathing deeply and quickly, answers briefly; a little embarrassed about her insulin. Nigerian English.",
+    opening: "I've been vomiting since yesterday… and my stomach is paining me.",
+  },
+  facts: [
+    { key: "vomiting", category: "hpc", label: "vomiting: onset and frequency", wording: "It started two days ago. I've vomited many times; I can't keep even water down.", disclosure: "volunteered" },
+    { key: "abdominal_pain", category: "hpc", label: "abdominal pain", wording: "My whole stomach is aching, not one particular place.", disclosure: "open", why: "Generalised abdominal pain is common in DKA and settles with treatment; a surgical cause must still be considered if it persists." },
+    { key: "osmotic_symptoms", category: "hpc", label: "thirst and passing urine", wording: "I've been very thirsty and passing urine all the time for about four days.", disclosure: "specific", why: "Polyuria and polydipsia show uncontrolled hyperglycaemia before the ketoacidosis." },
+    { key: "known_diabetes", category: "pmh", label: "known diabetes and how long", wording: "I've had sugar since I was fourteen. I'm on insulin.", disclosure: "open" },
+    { key: "insulin_adherence", category: "drugs", label: "insulin use in the last few days", wording: "My insulin finished last week and I couldn't buy more. And when I wasn't eating, I thought I shouldn't take it.", disclosure: "specific", redFlag: true, why: "Insulin omission is the commonest precipitant of DKA. The belief 'no food, no insulin' is dangerous: basal insulin is needed even when not eating (sick-day rules)." },
+    { key: "infection_symptoms", category: "ros", label: "fever, cough or urinary symptoms", wording: "Before all this I had pain when passing urine and a small fever.", disclosure: "specific", redFlag: true, why: "Infection is a common trigger; it must be found and treated." },
+    { key: "drowsiness", category: "ros", label: "drowsiness or confusion", wording: "(Mother) She's been sleeping more since this morning, but she's talking sensibly.", disclosure: "specific" },
+    { key: "lmp", category: "ros", label: "last menstrual period and pregnancy possibility", wording: "My period came two weeks ago.", disclosure: "specific", why: "Pregnancy changes management and can precipitate DKA; ask every woman of reproductive age." },
+    { key: "allergies", category: "allergy", label: "allergies", wording: "No allergies.", disclosure: "specific" },
+    { key: "previous_dka", category: "pmh", label: "previous admissions for diabetes", wording: "I was admitted once before, two years ago, for the same thing.", disclosure: "specific" },
+    { key: "social", category: "shx", label: "living situation and cost of insulin", wording: "I live in the hostel. Insulin is expensive; my mother sends money when she can.", disclosure: "specific" },
+    { key: "ice", category: "ice", label: "her concerns", wording: "Am I going to die? I don't want to miss my exams again.", disclosure: "specific" },
+  ],
+  exam: [
+    { system: "vitals", finding: "Pulse 122/min, BP 98/60 mmHg, respiratory rate 30/min (deep, sighing), SpO₂ 99% on air, temperature 37.9 °C. GCS 15/15.", abnormal: true },
+    { system: "general", finding: "Ill-looking, dry mucous membranes, reduced skin turgor; ketotic (fruity) smell on the breath; deep Kussmaul breathing.", abnormal: true },
+    { system: "abdominal", finding: "Mild diffuse tenderness without guarding or rebound; bowel sounds present; no organomegaly. Mild suprapubic tenderness.", abnormal: true },
+    { system: "respiratory", finding: "Deep rapid breathing; chest clear.", abnormal: true },
+    { system: "cardiovascular", finding: "Tachycardic; heart sounds normal.", abnormal: true },
+  ],
+  investigations: [
+    { code: "glucose", result: "28.4 mmol/L.", abnormal: true },
+    { code: "ketones", result: "5.8 mmol/L (high).", abnormal: true },
+    { code: "abg", result: "Venous gas: pH 7.08, bicarbonate 7 mmol/L, raised anion gap; PCO₂ low (respiratory compensation).", abnormal: true },
+    { code: "ue", result: "Sodium 131 mmol/L; potassium 5.6 mmol/L; urea and creatinine mildly raised (dehydration).", abnormal: true },
+    { code: "urinalysis", result: "Glucose +++, ketones +++, leucocytes ++, nitrite positive.", abnormal: true },
+    { code: "fbc", result: "WBC 15.8 ×10⁹/L (neutrophilia); Hb normal; platelets normal.", abnormal: true },
+    { code: "urine_hcg", result: "Negative.", abnormal: false },
+    { code: "urine_mcs", result: "Sent; result in 48–72 hours.", abnormal: false },
+    { code: "amylase", result: "Mildly raised (non-specific in DKA).", abnormal: true },
+    { code: "ecg", result: "Sinus tachycardia; no peaked T waves.", abnormal: true },
+  ],
+  answers: {
+    diagnosis: "Diabetic ketoacidosis in type 1 diabetes, precipitated by insulin omission and a urinary tract infection",
+    differentials: ["Hyperosmolar hyperglycaemic state (less likely: young, ketotic, acidotic)", "Acute surgical abdomen", "Sepsis from pyelonephritis", "Pancreatitis"],
+    criticalActions: ["Confirm DKA: glucose, ketones, blood gas", "IV fluid resuscitation first", "Fixed-rate IV insulin infusion; continue basal insulin", "Potassium monitoring and replacement (it falls once insulin starts)", "Find and treat the trigger (UTI)"],
+    dangerousMisses: ["Hypokalaemia during treatment", "Hypoglycaemia when glucose falls without adding glucose-containing fluid", "Missing the precipitating infection"],
+    idealApproach: `1. Introduce yourself to Amaka and her mother; gain consent.
+2. Vomiting, abdominal pain, **thirst and polyuria**; drowsiness.
+3. **Known diabetes and insulin use**: ran out, and stopped because she wasn't eating ("no food, no insulin"). Previous DKA.
+4. **Look for the trigger**: urinary symptoms and fever (UTI). LMP and pregnancy test.
+5. Examine: vitals (tachycardia, low BP, **Kussmaul breathing**), dehydration, ketotic breath, abdomen.
+6. Investigate: **capillary glucose, blood ketones, blood gas**, U&E (potassium), urinalysis and urine culture, FBC, pregnancy test, ECG.
+7. Diagnosis: **DKA** (glucose high, ketones ≥3, pH <7.3 / bicarbonate <15), precipitated by insulin omission and UTI.
+8. Plan: **IV 0.9% saline first**, then **fixed-rate IV insulin**, continue basal insulin, add glucose-containing fluid when glucose falls, **monitor and replace potassium**, hourly glucose and ketones, treat the UTI, catheter/fluid balance, then education on **sick-day rules** and insulin access. Doses per protocol.`,
+  },
+  rubric: [
+    { id: "intro", domain: "communication", text: "Introduced self and confirmed the patient", weight: 1, match: { type: "turn", turn: "introduction" } },
+    { id: "consent", domain: "professionalism", text: "Gained consent", weight: 1, match: { type: "turn", turn: "consent" } },
+    { id: "osmotic", domain: "history", text: "Asked about thirst and polyuria", weight: 1, match: { type: "fact", key: "osmotic_symptoms" } },
+    { id: "insulin", domain: "red_flags", text: "Asked about insulin use / missed doses", weight: 3, critical: true, match: { type: "fact", key: "insulin_adherence" } },
+    { id: "trigger", domain: "red_flags", text: "Looked for an infective trigger", weight: 2, match: { type: "fact", key: "infection_symptoms" } },
+    { id: "lmp", domain: "history", text: "Asked about LMP / pregnancy", weight: 1, match: { type: "fact", key: "lmp" } },
+    { id: "allergies", domain: "safety", text: "Checked allergies", weight: 1, match: { type: "fact", key: "allergies" } },
+    { id: "vitals", domain: "examination", text: "Checked vital signs", weight: 2, match: { type: "exam", system: "vitals" } },
+    { id: "abdo", domain: "examination", text: "Examined the abdomen", weight: 1, match: { type: "exam", system: "abdominal" } },
+    { id: "glucose", domain: "investigations", text: "Checked blood glucose", weight: 2, match: { type: "investigation", code: "glucose" } },
+    { id: "ketones", domain: "investigations", text: "Measured ketones", weight: 2, match: { type: "investigation", code: "ketones" } },
+    { id: "gas", domain: "investigations", text: "Checked a blood gas (pH, bicarbonate)", weight: 2, match: { type: "investigation", code: "abg" } },
+    { id: "potassium", domain: "safety", text: "Checked potassium (U&E)", weight: 2, critical: true, match: { type: "investigation", code: "ue" } },
+    { id: "ddx", domain: "differential", text: "Diagnosis of DKA with its precipitants", weight: 3, match: { type: "judged", criterion: "Diagnoses diabetic ketoacidosis AND identifies insulin omission and/or the urinary infection as precipitants." } },
+    { id: "interpret", domain: "interpretation", text: "Interpreted the results correctly", weight: 1, match: { type: "judged", criterion: "Interprets high glucose, high ketones and metabolic acidosis (low pH/bicarbonate) as confirming DKA, and notes the potassium." } },
+    { id: "mgmt", domain: "management", text: "Safe DKA management", weight: 3, critical: true, match: { type: "judged", criterion: "Plan includes IV fluids, an IV insulin infusion, potassium monitoring/replacement and frequent glucose/ketone monitoring, plus treating the trigger. Doses are not required." } },
+    { id: "explain", domain: "communication", text: "Explained the problem and addressed the insulin misconception", weight: 1, match: { type: "judged", criterion: "Explains to Amaka in plain language what DKA is and that insulin must not be stopped when not eating (sick-day rules)." } },
+  ],
+};
+
+export const stroke: ClinicalCase = {
+  slug: "sudden-weakness-hypertensive",
+  version: 1,
+  title: "Sudden weakness and difficulty speaking",
+  subject: "medicine",
+  topicSlug: "stroke",
+  difficulty: 4,
+  setting: "Medical emergency unit, Nigerian teaching hospital",
+  brief: "Mr Bello, 64, suddenly developed weakness of his right side this morning. His wife is with him because he is finding it hard to speak. Take a history, examine him, investigate, then give your diagnosis and immediate plan.",
+  patient: {
+    name: "Musa Bello",
+    age: 64,
+    sex: "male",
+    occupation: "Retired trader",
+    persona: "Struggles to find words and speaks only a few words at a time (expressive dysphasia); understands questions. His wife Hauwa answers most questions. Nigerian English.",
+    opening: "(He tries to speak: \"My… hand… not…\"). (Wife: \"Doctor, his right side suddenly became weak at breakfast.\")",
+  },
+  facts: [
+    { key: "onset_time", category: "hpc", label: "exact time of onset", wording: "(Wife) It happened suddenly at about 7:30 this morning, while he was eating breakfast. That's about two and a half hours ago.", disclosure: "volunteered", redFlag: true, why: "The time last seen well decides eligibility for reperfusion therapy (thrombolysis within 4.5 hours where available)." },
+    { key: "weakness_pattern", category: "hpc", label: "which parts are weak", wording: "(Wife) His right arm and leg are weak, and his face is twisted on the right.", disclosure: "open" },
+    { key: "speech", category: "hpc", label: "speech and understanding", wording: "(Wife) He understands everything we say, but he can't get the words out.", disclosure: "open" },
+    { key: "headache_vomiting", category: "ros", label: "headache, vomiting or reduced consciousness", wording: "(Wife) No headache and no vomiting. He's been awake throughout.", disclosure: "specific", why: "Sudden severe headache, vomiting or reduced consciousness suggests haemorrhage, but only imaging can tell ischaemia from haemorrhage." },
+    { key: "seizure_trauma", category: "ros", label: "fits or head injury", wording: "(Wife) No fit and he didn't fall or hit his head.", disclosure: "specific", why: "Seizures (Todd's paresis) and trauma are mimics or contraindications to consider." },
+    { key: "hypertension", category: "pmh", label: "past medical history: blood pressure, diabetes, previous stroke", wording: "(Wife) He has high blood pressure for many years. No diabetes. Never had a stroke before.", disclosure: "specific" },
+    { key: "drugs", category: "drugs", label: "medications, adherence and blood thinners", wording: "(Wife) He takes his BP drugs only when he feels headache. No blood thinners.", disclosure: "specific", redFlag: true, why: "Anticoagulant use changes management completely; poor antihypertensive adherence is the key modifiable risk factor." },
+    { key: "palpitations", category: "ros", label: "palpitations or irregular heartbeat", wording: "(Wife) He has never complained of his heart racing.", disclosure: "specific" },
+    { key: "smoking_alcohol", category: "shx", label: "smoking and alcohol", wording: "(Wife) He smoked for thirty years and stopped five years ago. He doesn't drink.", disclosure: "specific" },
+    { key: "allergies", category: "allergy", label: "allergies", wording: "(Wife) None that we know.", disclosure: "specific" },
+    { key: "functional", category: "shx", label: "function before this and home situation", wording: "(Wife) He was walking and doing everything by himself until this morning. We live with our son.", disclosure: "specific" },
+    { key: "ice", category: "ice", label: "family concerns", wording: "(Wife) Is it stroke? Will he walk again?", disclosure: "specific" },
+  ],
+  exam: [
+    { system: "vitals", finding: "BP 186/104 mmHg, pulse 88/min regular, respiratory rate 16/min, SpO₂ 97% on air, temperature 36.7 °C. GCS 14/15 (E4 V4 M6, dysphasic).", abnormal: true },
+    { system: "general", finding: "Alert, right facial droop. Not pale. Not jaundiced.", abnormal: true },
+    { system: "neurological", finding: "Expressive (Broca's) dysphasia with preserved comprehension. Right lower facial weakness with forehead sparing (upper motor neurone).", abnormal: true },
+    { system: "neurological", finding: "Right arm power 2/5, right leg 3/5; tone normal-to-increased; reflexes brisker on the right; right plantar upgoing. Left side normal. Right-sided sensory loss to light touch.", abnormal: true },
+    { system: "cardiovascular", finding: "Heart sounds normal, no murmur; no carotid bruit. Pulse regular.", abnormal: false },
+  ],
+  investigations: [
+    { code: "glucose", result: "7.4 mmol/L.", abnormal: false },
+    { code: "ct_head", result: "No intracranial haemorrhage. Subtle loss of grey–white differentiation in the left insular region; no established infarct; no mass.", abnormal: true },
+    { code: "ecg", result: "Sinus rhythm 86/min; left ventricular hypertrophy; no atrial fibrillation.", abnormal: true },
+    { code: "fbc", result: "Within normal limits; platelets normal.", abnormal: false },
+    { code: "clotting", result: "Within normal limits.", abnormal: false },
+    { code: "ue", result: "Creatinine mildly raised; electrolytes normal.", abnormal: true },
+  ],
+  answers: {
+    diagnosis: "Acute ischaemic stroke in the left middle cerebral artery territory (right hemiparesis, expressive dysphasia), presenting within the thrombolysis window, on a background of poorly controlled hypertension",
+    differentials: ["Haemorrhagic stroke (excluded by CT)", "Hypoglycaemia (excluded by glucose)", "Todd's paresis after a seizure", "Space-occupying lesion"],
+    criticalActions: ["Establish the time of onset", "Check glucose", "Urgent non-contrast CT head before any antithrombotic", "Assess for thrombolysis (onset <4.5 h, no contraindications) where available; otherwise aspirin once haemorrhage is excluded", "Swallow screen before anything by mouth"],
+    dangerousMisses: ["Giving aspirin or thrombolysis before excluding haemorrhage", "Aggressively lowering blood pressure", "Aspiration from feeding before a swallow assessment"],
+    idealApproach: `1. Introduce yourself; he has dysphasia, so use **his wife as collateral** and ask yes/no questions.
+2. **Time of onset** (2.5 hours ago): this decides reperfusion options.
+3. Pattern of deficit, speech; headache/vomiting/consciousness, seizure, trauma.
+4. Risk factors: **hypertension and adherence**, smoking, AF/palpitations; **anticoagulants**; function before the event.
+5. Examine: vitals and GCS, **neurological examination** (UMN facial weakness, hemiparesis, upgoing plantar, dysphasia), heart rhythm, carotids.
+6. Investigate: **bedside glucose**, **urgent CT head**, ECG, FBC, clotting, U&E.
+7. Diagnosis: **acute ischaemic stroke, left MCA territory**, within 4.5 hours.
+8. Plan: stroke team; **thrombolysis if available and no contraindications** (BP must be brought below 185/110 first), otherwise **aspirin** after haemorrhage excluded; nil by mouth until **swallow screen**; avoid aggressive BP lowering otherwise; positioning, DVT prevention, early rehabilitation; secondary prevention (BP control, statin). Doses per protocol.`,
+  },
+  rubric: [
+    { id: "intro", domain: "communication", text: "Introduced self", weight: 1, match: { type: "turn", turn: "introduction" } },
+    { id: "consent", domain: "professionalism", text: "Gained consent", weight: 1, match: { type: "turn", turn: "consent" } },
+    { id: "onset", domain: "red_flags", text: "Established the time of onset", weight: 3, critical: true, match: { type: "fact", key: "onset_time" } },
+    { id: "pattern", domain: "history", text: "Characterised the deficit and speech", weight: 1, match: { type: "fact", key: "weakness_pattern" } },
+    { id: "haemorrhage", domain: "history", text: "Asked about headache, vomiting and consciousness", weight: 1, match: { type: "fact", key: "headache_vomiting" } },
+    { id: "mimics", domain: "history", text: "Asked about seizures or trauma", weight: 1, match: { type: "fact", key: "seizure_trauma" } },
+    { id: "drugs", domain: "safety", text: "Asked about anticoagulants and BP drug adherence", weight: 2, match: { type: "fact", key: "drugs" } },
+    { id: "pmh", domain: "history", text: "Established vascular risk factors", weight: 1, match: { type: "fact", key: "hypertension" } },
+    { id: "vitals", domain: "examination", text: "Checked vital signs and GCS", weight: 1, match: { type: "exam", system: "vitals" } },
+    { id: "neuro", domain: "examination", text: "Performed a neurological examination", weight: 3, match: { type: "exam", system: "neurological" } },
+    { id: "glucose", domain: "safety", text: "Checked blood glucose", weight: 2, match: { type: "investigation", code: "glucose" } },
+    { id: "ct", domain: "investigations", text: "Requested an urgent CT head", weight: 3, critical: true, match: { type: "investigation", code: "ct_head" } },
+    { id: "ecg", domain: "investigations", text: "Requested an ECG (AF)", weight: 1, match: { type: "investigation", code: "ecg" } },
+    { id: "ddx", domain: "differential", text: "Diagnosis of acute ischaemic stroke with localisation", weight: 3, match: { type: "judged", criterion: "Diagnoses acute ischaemic stroke (left hemisphere / MCA territory) and considers haemorrhage and mimics such as hypoglycaemia." } },
+    { id: "interpret", domain: "interpretation", text: "Interpreted the CT and other results", weight: 1, match: { type: "judged", criterion: "States that CT shows no haemorrhage (early ischaemic change only) so antithrombotic/reperfusion treatment can be considered; glucose normal." } },
+    { id: "mgmt", domain: "management", text: "Safe acute stroke management", weight: 3, critical: true, match: { type: "judged", criterion: "Plan includes thrombolysis assessment within the time window where available OR aspirin after haemorrhage is excluded, a swallow screen before oral intake, and avoiding aggressive BP lowering. Doses are not required." } },
+    { id: "explain", domain: "communication", text: "Explained the situation to the family", weight: 1, match: { type: "judged", criterion: "Explains to the wife in plain language that this is a stroke, what will happen next, and answers her concern honestly." } },
+  ],
+};
+
+export const varicealBleed: ClinicalCase = {
+  slug: "vomiting-blood-swollen-abdomen",
+  version: 1,
+  title: "Vomiting blood in a man with a swollen abdomen",
+  subject: "medicine",
+  topicSlug: "upper-gi-bleeding",
+  difficulty: 4,
+  setting: "Medical emergency unit, Nigerian teaching hospital",
+  brief: "Mr Nwosu, 47, vomited blood twice this morning. Assess and stabilise him: take a focused history, examine him, investigate, then give your diagnosis and immediate plan.",
+  patient: {
+    name: "Chidi Nwosu",
+    age: 47,
+    sex: "male",
+    occupation: "Long-distance driver",
+    persona: "Frightened, pale and dizzy; cooperative. Nigerian English.",
+    opening: "Doctor, I vomited blood this morning. Plenty blood. I'm feeling dizzy.",
+  },
+  facts: [
+    { key: "haematemesis", category: "hpc", label: "amount and colour of the vomited blood", wording: "Twice this morning, fresh red blood, about a cup each time, with clots.", disclosure: "volunteered" },
+    { key: "melaena", category: "hpc", label: "stool colour", wording: "My stool has been black and sticky since yesterday.", disclosure: "specific", why: "Melaena confirms upper GI bleeding and suggests a significant volume of blood." },
+    { key: "dizziness", category: "hpc", label: "dizziness or fainting", wording: "I feel dizzy when I stand up. I nearly fainted in the toilet.", disclosure: "open", redFlag: true, why: "Postural symptoms indicate significant blood loss and haemodynamic compromise." },
+    { key: "abdominal_swelling", category: "hpc", label: "abdominal swelling and leg swelling", wording: "My stomach has been getting bigger for about three months, and my legs swell.", disclosure: "specific", why: "Ascites points to chronic liver disease with portal hypertension, making variceal bleeding likely." },
+    { key: "yellow_eyes", category: "ros", label: "yellow eyes", wording: "People said my eyes are yellow.", disclosure: "specific" },
+    { key: "confusion", category: "ros", label: "confusion or sleep reversal", wording: "My wife says I've been forgetful and sleeping in the daytime lately.", disclosure: "specific", redFlag: true, why: "Suggests hepatic encephalopathy, which a GI bleed can worsen." },
+    { key: "hepatitis_b", category: "pmh", label: "known hepatitis or liver disease", wording: "They told me I have hepatitis B about eight years ago, but I didn't go back to the clinic.", disclosure: "specific", why: "Chronic hepatitis B is the commonest cause of cirrhosis in Nigeria." },
+    { key: "alcohol", category: "shx", label: "alcohol intake", wording: "I drink most days: palm wine and sometimes dry gin. For about twenty years.", disclosure: "specific" },
+    { key: "nsaids", category: "drugs", label: "painkillers, NSAIDs, herbal medicine and anticoagulants", wording: "I take herbal mixture for my stomach. No other drugs. No blood thinners.", disclosure: "specific", why: "NSAIDs and anticoagulants change the likely cause and management; herbal remedies can harm the liver." },
+    { key: "previous_bleed", category: "pmh", label: "previous bleeding episodes", wording: "This is the first time.", disclosure: "specific" },
+    { key: "allergies", category: "allergy", label: "allergies", wording: "No allergies.", disclosure: "specific" },
+    { key: "ice", category: "ice", label: "his concerns", wording: "Am I going to die from this blood? Will they give me blood?", disclosure: "specific" },
+  ],
+  exam: [
+    { system: "vitals", finding: "Pulse 124/min, BP 88/56 mmHg (postural drop not attempted), respiratory rate 22/min, SpO₂ 97% on air, temperature 36.6 °C. GCS 15/15.", abnormal: true },
+    { system: "general", finding: "Pale, cold peripheries, capillary refill 4 seconds. Jaundiced sclerae. Spider naevi on the chest, palmar erythema, bilateral parotid swelling. No asterixis.", abnormal: true },
+    { system: "abdominal", finding: "Distended with shifting dullness (ascites); dilated veins around the umbilicus; splenomegaly 4 cm; liver edge not palpable; non-tender.", abnormal: true },
+    { system: "pelvic_rectal", finding: "Rectal examination: black tarry stool (melaena).", abnormal: true },
+    { system: "cardiovascular", finding: "Tachycardic; heart sounds normal; bilateral pitting ankle oedema.", abnormal: true },
+  ],
+  investigations: [
+    { code: "fbc", result: "Hb 6.9 g/dL; platelets 72 ×10⁹/L; WBC normal.", abnormal: true },
+    { code: "clotting", result: "INR 1.8 (prolonged).", abnormal: true },
+    { code: "group_save", result: "Group O positive; crossmatched units available.", abnormal: false },
+    { code: "ue", result: "Urea raised out of proportion to creatinine (blood in the gut); sodium 130 mmol/L.", abnormal: true },
+    { code: "lft", result: "Bilirubin raised; albumin low (24 g/L); transaminases mildly raised.", abnormal: true },
+    { code: "hbsag", result: "HBsAg positive; HCV antibody negative.", abnormal: true },
+    { code: "glucose", result: "5.6 mmol/L.", abnormal: false },
+    { code: "ogd", result: "Large (grade 3) oesophageal varices with a red sign and a fibrin plug (recent bleed); band ligation performed. Portal hypertensive gastropathy. No ulcer.", abnormal: true },
+    { code: "abdo_uss", result: "Small, coarse, nodular liver; splenomegaly; moderate ascites; no focal liver lesion; portal vein patent.", abnormal: true },
+  ],
+  answers: {
+    diagnosis: "Acute variceal haemorrhage from portal hypertension due to cirrhosis (chronic hepatitis B with alcohol excess)",
+    differentials: ["Peptic ulcer bleeding", "Portal hypertensive gastropathy", "Mallory–Weiss tear", "Gastric cancer"],
+    criticalActions: ["Resuscitate: ABC, two large-bore cannulae, crossmatch, restrictive transfusion target", "Vasoactive drug (terlipressin or octreotide) before endoscopy", "Prophylactic antibiotics", "Urgent endoscopy with band ligation"],
+    dangerousMisses: ["Under-resuscitation in shock", "Over-transfusion raising portal pressure", "Omitting antibiotics (infection and rebleeding)", "Hepatic encephalopathy"],
+    idealApproach: `1. He is shocked: **assess and resuscitate while taking the history** (ABC, two large-bore cannulae, bloods including **crossmatch**).
+2. Bleed: amount, fresh vs coffee-ground, **melaena**, **dizziness/syncope**.
+3. Clues to the cause: **liver disease** (abdominal swelling, jaundice, confusion, known hepatitis B, alcohol) vs ulcer (NSAIDs, dyspepsia); anticoagulants; previous bleeds.
+4. Examine: vitals and perfusion, **stigmata of chronic liver disease**, ascites, splenomegaly, caput medusae, **rectal exam for melaena**, encephalopathy.
+5. Investigate: **FBC, clotting, crossmatch**, U&E, LFT, glucose, hepatitis serology, **urgent OGD**, ultrasound.
+6. Diagnosis: **acute variceal bleeding** due to portal hypertension from cirrhosis (HBV + alcohol).
+7. Plan: resuscitate (restrictive transfusion, target Hb about 7–8 g/dL), **vasoactive drug**, **prophylactic antibiotics**, **endoscopic band ligation**, correct coagulopathy as advised, prevent encephalopathy (lactulose), then secondary prophylaxis and hepatitis B care, stop alcohol. Doses per protocol.`,
+  },
+  rubric: [
+    { id: "intro", domain: "communication", text: "Introduced self", weight: 1, match: { type: "turn", turn: "introduction" } },
+    { id: "consent", domain: "professionalism", text: "Gained consent", weight: 1, match: { type: "turn", turn: "consent" } },
+    { id: "melaena", domain: "history", text: "Asked about melaena", weight: 1, match: { type: "fact", key: "melaena" } },
+    { id: "dizzy", domain: "red_flags", text: "Asked about dizziness / syncope", weight: 2, match: { type: "fact", key: "dizziness" } },
+    { id: "liver_clues", domain: "history", text: "Asked about abdominal swelling (liver disease)", weight: 2, match: { type: "fact", key: "abdominal_swelling" } },
+    { id: "hepb", domain: "history", text: "Asked about hepatitis / liver disease", weight: 1, match: { type: "fact", key: "hepatitis_b" } },
+    { id: "alcohol", domain: "history", text: "Took an alcohol history", weight: 1, match: { type: "fact", key: "alcohol" } },
+    { id: "nsaids", domain: "safety", text: "Asked about NSAIDs, anticoagulants and other drugs", weight: 2, match: { type: "fact", key: "nsaids" } },
+    { id: "vitals", domain: "examination", text: "Assessed vital signs and perfusion", weight: 2, critical: true, match: { type: "exam", system: "vitals" } },
+    { id: "abdo", domain: "examination", text: "Examined the abdomen for chronic liver disease", weight: 2, match: { type: "exam", system: "abdominal" } },
+    { id: "pr", domain: "examination", text: "Performed a rectal examination", weight: 1, match: { type: "exam", system: "pelvic_rectal" } },
+    { id: "fbc", domain: "investigations", text: "Requested FBC", weight: 1, match: { type: "investigation", code: "fbc" } },
+    { id: "crossmatch", domain: "safety", text: "Requested group and crossmatch", weight: 3, critical: true, match: { type: "investigation", code: "group_save" } },
+    { id: "clotting", domain: "investigations", text: "Requested a clotting screen", weight: 1, match: { type: "investigation", code: "clotting" } },
+    { id: "ogd", domain: "investigations", text: "Requested urgent endoscopy", weight: 2, match: { type: "investigation", code: "ogd" } },
+    { id: "ddx", domain: "differential", text: "Variceal bleed from cirrhosis, with differentials", weight: 3, match: { type: "judged", criterion: "Identifies variceal haemorrhage due to portal hypertension/cirrhosis as most likely (hepatitis B ± alcohol) and considers peptic ulcer bleeding." } },
+    { id: "interpret", domain: "interpretation", text: "Interpreted the results correctly", weight: 1, match: { type: "judged", criterion: "Recognises severe anaemia, thrombocytopenia and prolonged INR as consistent with bleeding and liver disease, and the endoscopy findings as variceal." } },
+    { id: "mgmt", domain: "management", text: "Safe resuscitation and variceal bleed management", weight: 3, critical: true, match: { type: "judged", criterion: "Plan includes resuscitation with blood (restrictive target), a vasoactive drug (terlipressin/octreotide), prophylactic antibiotics and urgent endoscopic band ligation. Doses are not required." } },
+    { id: "explain", domain: "communication", text: "Explained the situation honestly", weight: 1, match: { type: "judged", criterion: "Explains to the patient calmly and in plain language that he is bleeding from swollen veins in the gullet linked to his liver, and what will be done." } },
+  ],
+};
+
+export const acuteChestSyndrome: ClinicalCase = {
+  slug: "sickle-cell-chest-pain",
+  version: 1,
+  title: "Chest pain and breathlessness in a young woman with sickle cell disease",
+  subject: "medicine",
+  topicSlug: "sickle-crises",
+  difficulty: 4,
+  setting: "Medical emergency unit, Nigerian teaching hospital",
+  brief: "Kemi, 19, has sickle cell anaemia. She came with body pains three days ago and is now breathless. Take a history, examine her, investigate, then give your diagnosis and immediate plan.",
+  patient: {
+    name: "Kemi Adebayo",
+    age: 19,
+    sex: "female",
+    occupation: "Secondary-school leaver preparing for JAMB",
+    persona: "In pain and breathless, speaks in short phrases; used to hospital and knows her condition well. Nigerian English.",
+    opening: "My chest is paining me and I can't breathe well. It started like my usual crisis.",
+  },
+  facts: [
+    { key: "bone_pain", category: "hpc", label: "how the illness started", wording: "Three days ago I had pains in my back, arms and legs, like my usual crisis. I took paracetamol and ibuprofen at home.", disclosure: "volunteered" },
+    { key: "chest_pain", category: "hpc", label: "chest pain: site and character", wording: "Since yesterday the right side of my chest pains me, worse when I breathe in.", disclosure: "open", redFlag: true, why: "New pleuritic chest pain in sickle cell disease suggests acute chest syndrome, a leading cause of death." },
+    { key: "breathlessness_cough", category: "hpc", label: "breathlessness, cough and fever", wording: "I'm breathless even talking. I have a cough and I've been feeling hot.", disclosure: "open", redFlag: true, why: "Fever, cough and hypoxia with a new infiltrate define acute chest syndrome." },
+    { key: "triggers", category: "hpc", label: "possible triggers: cold, dehydration, infection, stress", wording: "I was reading for exams late every night and not drinking much water.", disclosure: "specific" },
+    { key: "previous_crises", category: "pmh", label: "previous crises, admissions, transfusions and chest syndrome", wording: "I have crises about three times a year. I was transfused twice. I've never had this chest problem before.", disclosure: "specific" },
+    { key: "baseline_hb", category: "pmh", label: "her usual (steady-state) haemoglobin", wording: "My doctor says my blood level is usually around 8.", disclosure: "specific", why: "Comparing with the steady-state Hb shows whether there is an acute fall needing transfusion." },
+    { key: "drugs", category: "drugs", label: "regular medicines including hydroxyurea and prophylaxis", wording: "I take folic acid and Paludrine every day. I'm not on hydroxyurea.", disclosure: "specific", why: "Hydroxyurea reduces crises and chest syndrome; its absence is a gap to address after recovery." },
+    { key: "neuro_symptoms", category: "ros", label: "weakness, headache or speech problems", wording: "No weakness, no headache, my speech is fine.", disclosure: "specific", redFlag: true, why: "Stroke is another acute sickle complication; it must be screened for." },
+    { key: "allergies", category: "allergy", label: "allergies", wording: "I react to penicillin; my body rashes.", disclosure: "specific", why: "Penicillin allergy changes the antibiotic choice." },
+    { key: "lmp", category: "ros", label: "last menstrual period", wording: "My period ended a week ago.", disclosure: "specific" },
+    { key: "ice", category: "ice", label: "her concerns", wording: "Will I be admitted? I have JAMB in two weeks.", disclosure: "specific" },
+  ],
+  exam: [
+    { system: "vitals", finding: "Temperature 38.6 °C, pulse 116/min, BP 108/68 mmHg, respiratory rate 32/min, SpO₂ 88% on air. GCS 15/15.", abnormal: true },
+    { system: "general", finding: "Distressed, breathless at rest. Pale; mild scleral icterus; frontal bossing. Not cyanosed.", abnormal: true },
+    { system: "respiratory", finding: "Reduced expansion on the right; dull percussion and bronchial breathing with crackles at the right base.", abnormal: true },
+    { system: "cardiovascular", finding: "Tachycardic; soft ejection systolic flow murmur; no signs of heart failure.", abnormal: true },
+    { system: "abdominal", finding: "Spleen not palpable (autosplenectomy); liver just palpable; non-tender.", abnormal: false },
+    { system: "neurological", finding: "No focal neurological deficit.", abnormal: false },
+  ],
+  investigations: [
+    { code: "fbc", result: "Hb 6.1 g/dL (steady state about 8); WBC 18.4 ×10⁹/L; platelets normal; reticulocytes raised.", abnormal: true },
+    { code: "cxr", result: "New right lower-zone consolidation with a small right pleural effusion.", abnormal: true },
+    { code: "abg", result: "Arterial gas on air: PaO₂ 7.6 kPa (low), PaCO₂ 4.1 kPa, pH 7.46.", abnormal: true },
+    { code: "blood_culture", result: "Sent; result in 48–72 hours.", abnormal: false },
+    { code: "malaria_rdt", result: "Negative.", abnormal: false },
+    { code: "hb_electrophoresis", result: "HbSS (known).", abnormal: true },
+    { code: "lft", result: "Unconjugated bilirubin raised (haemolysis); transaminases normal.", abnormal: true },
+    { code: "ue", result: "Within normal limits.", abnormal: false },
+    { code: "group_save", result: "Group B positive; crossmatched, phenotype-matched units requested.", abnormal: false },
+  ],
+  answers: {
+    diagnosis: "Acute chest syndrome complicating a vaso-occlusive crisis in sickle cell anaemia (HbSS)",
+    differentials: ["Community-acquired pneumonia", "Pulmonary embolism", "Simple vaso-occlusive (painful) crisis", "Fat embolism"],
+    criticalActions: ["Oxygen to correct hypoxia", "Adequate analgesia (opioids) with monitoring", "Antibiotics covering typical and atypical organisms (non-penicillin given allergy)", "Blood transfusion (simple; exchange if severe or worsening) with haematology input", "Careful hydration, incentive spirometry, close monitoring / HDU"],
+    dangerousMisses: ["Treating it as a simple painful crisis", "Missing hypoxia", "Over-hydration causing pulmonary oedema", "Opioid over-sedation and hypoventilation"],
+    idealApproach: `1. Introduce yourself, gain consent; she is breathless, so prioritise.
+2. Story: typical bone-pain crisis, then **new pleuritic chest pain, cough, fever and breathlessness**.
+3. Triggers (dehydration, infection, cold, stress); previous crises, transfusions, **steady-state Hb**; drugs (folic acid, malaria prophylaxis, **hydroxyurea**); **allergies (penicillin)**; screen for stroke symptoms.
+4. Examine: vitals with **SpO₂ (88%)**, pallor, jaundice, focused chest exam (right basal consolidation), spleen, neurology.
+5. Investigate: **FBC with reticulocytes**, **CXR**, **blood gas**, blood cultures, malaria test, LFT, U&E, crossmatch.
+6. Diagnosis: **acute chest syndrome** (new infiltrate + fever, respiratory symptoms and hypoxia in HbSS).
+7. Plan: **oxygen**, **opioid analgesia** with monitoring, **antibiotics** (cover atypicals; avoid penicillin), **transfusion** (Hb fell from 8 to 6.1; exchange if severe), careful fluids, **incentive spirometry**, HDU-level monitoring, haematology review; later start hydroxyurea. Doses per protocol.`,
+  },
+  rubric: [
+    { id: "intro", domain: "communication", text: "Introduced self", weight: 1, match: { type: "turn", turn: "introduction" } },
+    { id: "consent", domain: "professionalism", text: "Gained consent", weight: 1, match: { type: "turn", turn: "consent" } },
+    { id: "chest", domain: "red_flags", text: "Characterised the chest pain", weight: 2, match: { type: "fact", key: "chest_pain" } },
+    { id: "resp", domain: "red_flags", text: "Asked about breathlessness, cough and fever", weight: 2, match: { type: "fact", key: "breathlessness_cough" } },
+    { id: "triggers", domain: "history", text: "Asked about triggers", weight: 1, match: { type: "fact", key: "triggers" } },
+    { id: "baseline", domain: "history", text: "Established steady-state Hb and transfusion history", weight: 1, match: { type: "fact", key: "baseline_hb" } },
+    { id: "drugs", domain: "history", text: "Took a drug history (hydroxyurea, prophylaxis)", weight: 1, match: { type: "fact", key: "drugs" } },
+    { id: "allergies", domain: "safety", text: "Checked allergies (penicillin)", weight: 2, match: { type: "fact", key: "allergies" } },
+    { id: "neuro_screen", domain: "red_flags", text: "Screened for stroke symptoms", weight: 1, match: { type: "fact", key: "neuro_symptoms" } },
+    { id: "vitals", domain: "examination", text: "Checked vital signs including oxygen saturation", weight: 3, critical: true, match: { type: "exam", system: "vitals" } },
+    { id: "chest_exam", domain: "examination", text: "Examined the chest", weight: 2, match: { type: "exam", system: "respiratory" } },
+    { id: "fbc", domain: "investigations", text: "Requested FBC", weight: 1, match: { type: "investigation", code: "fbc" } },
+    { id: "cxr", domain: "investigations", text: "Requested a chest X-ray", weight: 3, critical: true, match: { type: "investigation", code: "cxr" } },
+    { id: "gas", domain: "investigations", text: "Requested a blood gas", weight: 1, match: { type: "investigation", code: "abg" } },
+    { id: "culture", domain: "investigations", text: "Sent blood cultures", weight: 1, match: { type: "investigation", code: "blood_culture" } },
+    { id: "ddx", domain: "differential", text: "Diagnosis of acute chest syndrome", weight: 3, match: { type: "judged", criterion: "Diagnoses acute chest syndrome in sickle cell disease (not just a painful crisis), and considers pneumonia and pulmonary embolism." } },
+    { id: "interpret", domain: "interpretation", text: "Interpreted the results correctly", weight: 1, match: { type: "judged", criterion: "Recognises the new consolidation, hypoxaemia and the fall in Hb from her steady state as significant." } },
+    { id: "mgmt", domain: "management", text: "Safe acute chest syndrome management", weight: 3, critical: true, match: { type: "judged", criterion: "Plan includes oxygen, analgesia, antibiotics (avoiding penicillin), transfusion (simple or exchange) with haematology input, careful fluids and incentive spirometry/monitoring. Doses are not required." } },
+    { id: "explain", domain: "communication", text: "Explained and addressed her concern", weight: 1, match: { type: "judged", criterion: "Explains in plain language that this is a serious chest complication needing admission, and responds to her exam worry with empathy." } },
+  ],
+};

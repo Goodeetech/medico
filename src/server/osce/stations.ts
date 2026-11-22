@@ -2,6 +2,7 @@
  * OSCE examination stations (fictional patients). Each station has its own checklist.
  * Findings are internally consistent with one diagnosis. No drug doses.
  */
+import { groinHernia, lowerLimbNeuro, thyroid } from "./stations-more";
 import type { OsceStation } from "./types";
 
 const s = (order: number, key: string, label: string, finding: string, weight = 1, critical = false) => ({ order, key, label, finding, weight, critical });
@@ -145,7 +146,7 @@ const respiratory: OsceStation = {
 7. Thank, cover, clean hands; complete with oxygen saturation, peak flow, chest X-ray and sputum.`,
 };
 
-export const STATIONS: OsceStation[] = [cvs, abdomen, respiratory];
+export const STATIONS: OsceStation[] = [cvs, abdomen, respiratory, lowerLimbNeuro, thyroid, groinHernia];
 
 export function getStation(slug: string): OsceStation | undefined {
   return STATIONS.find((x) => x.slug === slug);

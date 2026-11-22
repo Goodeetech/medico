@@ -2,6 +2,8 @@
  * Seed clinical cases (fictional patients). Educational simulations, not clinical guidance.
  * No drug doses: management is judged on principles; doses follow NSTG/BNF/hospital protocol.
  */
+import { acuteChestSyndrome, dka, stroke, varicealBleed } from "./cases-medicine";
+import { strangulatedHernia, urinaryRetention } from "./cases-surgery";
 import type { ClinicalCase } from "./types";
 
 const appendicitis: ClinicalCase = {
@@ -263,7 +265,17 @@ const severeMalaria: ClinicalCase = {
   ],
 };
 
-export const CASES: ClinicalCase[] = [appendicitis, heartFailure, severeMalaria];
+export const CASES: ClinicalCase[] = [
+  appendicitis,
+  heartFailure,
+  severeMalaria,
+  dka,
+  stroke,
+  varicealBleed,
+  acuteChestSyndrome,
+  strangulatedHernia,
+  urinaryRetention,
+];
 
 export function getCase(slug: string): ClinicalCase | undefined {
   return CASES.find((c) => c.slug === slug);

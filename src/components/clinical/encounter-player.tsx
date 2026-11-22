@@ -22,7 +22,7 @@ const SYSTEMS: { id: string; label: string }[] = [
   { id: "pelvic_rectal", label: "Pelvic / rectal" },
   { id: "other", label: "Other" },
 ];
-const GROUPS = ["Bedside", "Blood", "Microbiology", "Imaging"] as const;
+const GROUPS = ["Bedside", "Blood", "Microbiology", "Imaging", "Other"] as const;
 
 export function EncounterPlayer({
   encounter,
