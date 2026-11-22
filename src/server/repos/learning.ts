@@ -172,64 +172,92 @@ async function recordRound(userId: string, at: Date, items: number) {
     });
 }
 
-/** Create the FSRS card for an item on first contact and apply the first rating. */
-async function enrol(userId: string, item: { type: "question" | "flashcard"; id: string; topicId: string; tier: number }, g: Grade, at: Date, meta: { responseMs?: number; confidence?: number; correct?: boolean }) {
-  const [existing] = await db
-    .select({ id: reviewItems.id })
-    .from(reviewItems)
-    .where(and(eq(reviewItems.userId, userId), eq(reviewItems.itemType, item.type), eq(reviewItems.itemId, item.id)));
-  if (existing) return; // already scheduled; reviews go through answerReview
+type EnrolItem = {
+  type: "question" | "flashcard";
+  id: string;
+  topicId: string;
+  tier: number;
+  grade: Grade;
+  meta: { responseMs?: number; confidence?: number; correct?: boolean };
+};
 
-  const fresh = await newCard(at);
-  const { card, revlog } = await reviewCard(fresh, g, at);
+/**
+ * Create FSRS cards for items on first contact and apply their first rating, in one batch
+ * (one lookup + one transaction of three multi-row inserts, however many items).
+ * Items that already have a card are skipped; their reviews go through answerReview.
+ */
+async function enrolMany(userId: string, items: EnrolItem[], at: Date) {
+  if (items.length === 0) return;
+  const existing = await db
+    .select({ type: reviewItems.itemType, id: reviewItems.itemId })
+    .from(reviewItems)
+    .where(and(eq(reviewItems.userId, userId), inArray(reviewItems.itemId, items.map((i) => i.id))));
+  const have = new Set(existing.map((e) => `${e.type}:${e.id}`));
+  const seen = new Set<string>();
+  const fresh = items.filter((i) => {
+    const k = `${i.type}:${i.id}`;
+    if (have.has(k) || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (fresh.length === 0) return;
+
+  const cards = await Promise.all(
+    fresh.map(async (i) => {
+      const before = await newCard(at);
+      const { card, revlog } = await reviewCard(before, i.grade, at);
+      return { item: i, before, card, revlog };
+    }),
+  );
   await db.transaction(async (tx) => {
-    const [ri] = await tx
+    const inserted = await tx
       .insert(reviewItems)
-      .values({ userId, itemType: item.type, itemId: item.id, topicId: item.topicId, tier: item.tier })
+      .values(fresh.map((i) => ({ userId, itemType: i.type, itemId: i.id, topicId: i.topicId, tier: i.tier })))
       .onConflictDoNothing()
-      .returning({ id: reviewItems.id });
-    if (!ri) return;
-    await tx.insert(reviewStates).values({ reviewItemId: ri.id, userId, ...cardColumns(card), firstLearnedAt: at, fsrsCard: card });
-    await tx.insert(reviewLogs).values({
-      reviewItemId: ri.id,
-      userId,
-      reviewedAt: at,
-      rating: g,
-      stateBefore: fresh.state,
-      dueBefore: fresh.dueAt,
-      stabilityBefore: fresh.stability,
-      difficultyBefore: fresh.difficulty,
-      scheduledDays: (card.scheduledDays as number | undefined) ?? null,
-      responseMs: meta.responseMs ?? null,
-      confidence: meta.confidence ?? null,
-      wasCorrect: meta.correct ?? null,
-      fsrsRevlog: revlog,
-    });
+      .returning({ id: reviewItems.id, type: reviewItems.itemType, itemId: reviewItems.itemId });
+    if (inserted.length === 0) return;
+    const byKey = new Map(cards.map((c) => [`${c.item.type}:${c.item.id}`, c]));
+    const rows = inserted.map((r) => ({ ri: r, c: byKey.get(`${r.type}:${r.itemId}`)! }));
+    await tx.insert(reviewStates).values(rows.map(({ ri, c }) => ({ reviewItemId: ri.id, userId, ...cardColumns(c.card), firstLearnedAt: at, fsrsCard: c.card })));
+    await tx.insert(reviewLogs).values(
+      rows.map(({ ri, c }) => ({
+        reviewItemId: ri.id,
+        userId,
+        reviewedAt: at,
+        rating: c.item.grade,
+        stateBefore: c.before.state,
+        dueBefore: c.before.dueAt,
+        stabilityBefore: c.before.stability,
+        difficultyBefore: c.before.difficulty,
+        scheduledDays: (c.card.scheduledDays as number | undefined) ?? null,
+        responseMs: c.item.meta.responseMs ?? null,
+        confidence: c.item.meta.confidence ?? null,
+        wasCorrect: c.item.meta.correct ?? null,
+        fsrsRevlog: c.revlog,
+      })),
+    );
   });
 }
 
 export async function submitCheckpoint(userId: string, topicId: string, sectionId: string, answers: SubmittedAnswer[]) {
   const now = new Date();
   // The section must belong to a lesson this user can see (catalogue or their own) on this topic,
-  // and every answered question must belong to that section.
-  const [owner] = await db
-    .select({ lessonId: lessons.id, ownerId: lessons.ownerId, topicId: lessons.topicId })
-    .from(lessonSections)
-    .innerJoin(lessons, eq(lessonSections.lessonId, lessons.id))
-    .where(eq(lessonSections.id, sectionId));
+  // and every answered question must belong to that section. Lookups run in parallel.
+  const ids = answers.map((a) => a.questionId);
+  const [[owner], inSection, graded, [prev]] = await Promise.all([
+    db
+      .select({ lessonId: lessons.id, ownerId: lessons.ownerId, topicId: lessons.topicId })
+      .from(lessonSections)
+      .innerJoin(lessons, eq(lessonSections.lessonId, lessons.id))
+      .where(eq(lessonSections.id, sectionId)),
+    db.select({ id: questions.id }).from(questions).where(and(eq(questions.lessonSectionId, sectionId), inArray(questions.id, ids))),
+    grade(answers),
+    db.select().from(sectionProgress).where(and(eq(sectionProgress.userId, userId), eq(sectionProgress.lessonSectionId, sectionId))),
+  ]);
   if (!owner || owner.topicId !== topicId || (owner.ownerId !== null && owner.ownerId !== userId)) throw new Error("Unknown section");
-  const inSection = await db
-    .select({ id: questions.id })
-    .from(questions)
-    .where(and(eq(questions.lessonSectionId, sectionId), inArray(questions.id, answers.map((a) => a.questionId))));
-  if (inSection.length !== new Set(answers.map((a) => a.questionId)).size) throw new Error("Question does not belong to this section");
-  const graded = await grade(answers);
+  if (inSection.length !== new Set(ids).size) throw new Error("Question does not belong to this section");
   const passed = checkpointPassed(graded.map((g) => ({ correct: g.topicCorrect, tier: g.tier })));
 
-  const [prev] = await db
-    .select()
-    .from(sectionProgress)
-    .where(and(eq(sectionProgress.userId, userId), eq(sectionProgress.lessonSectionId, sectionId)));
   const next = prev?.status === "passed" ? { status: "passed" as const, attempts: prev.attempts } : sectionAfterCheckpoint(prev?.attempts ?? 0, passed);
 
   let combo = 0;
@@ -262,16 +290,21 @@ export async function submitCheckpoint(userId: string, topicId: string, sectionI
     if (xp > 0) await tx.insert(xpTransactions).values({ userId, amount: xp, reason: passed ? "checkpoint_passed" : "checkpoint_answers", refType: "lesson_section", refId: sectionId });
   });
 
-  // Every answered checkpoint question joins spaced repetition (a miss is simply rated Again).
-  for (const g of graded) {
-    await enrol(userId, { type: "question", id: g.questionId, topicId, tier: g.tier }, g.topicCorrect ? 3 : 1, now, { responseMs: g.responseMs, correct: g.topicCorrect });
-  }
-  // Passing a section also schedules this lesson's flashcards for review.
-  if (next.status === "passed" && prev?.status !== "passed") {
-    const cards = await db.select({ id: flashcards.id }).from(flashcards).where(eq(flashcards.lessonId, owner.lessonId));
-    for (const c of cards) await enrol(userId, { type: "flashcard", id: c.id, topicId, tier: 1 }, 3, now, {});
-  }
-  await recordRound(userId, now, graded.length);
+  // Every answered checkpoint question joins spaced repetition (a miss is simply rated Again);
+  // passing a section also schedules this lesson's flashcards. One batch for all of them.
+  const newlyPassed = next.status === "passed" && prev?.status !== "passed";
+  const [cards] = await Promise.all([
+    newlyPassed ? db.select({ id: flashcards.id }).from(flashcards).where(eq(flashcards.lessonId, owner.lessonId)) : Promise.resolve([]),
+    recordRound(userId, now, graded.length),
+  ]);
+  await enrolMany(
+    userId,
+    [
+      ...graded.map((g) => ({ type: "question" as const, id: g.questionId, topicId, tier: g.tier, grade: (g.topicCorrect ? 3 : 1) as Grade, meta: { responseMs: g.responseMs, correct: g.topicCorrect } })),
+      ...cards.map((c) => ({ type: "flashcard" as const, id: c.id, topicId, tier: 1, grade: 3 as Grade, meta: {} })),
+    ],
+    now,
+  );
 
   return { passed, status: next.status, attempts: next.attempts, xp, results: graded.map((g) => ({ questionId: g.questionId, correct: g.topicCorrect })) };
 }

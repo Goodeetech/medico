@@ -36,9 +36,9 @@ async function Part({ params }: { params: PageProps<"/deck/[id]/[part]">["params
       sections={data.sections}
       boss={data.boss}
       closeHref={`/slides/${id}`}
-      label={`${data.deck.title} · part ${partNo} of ${data.deck.parts}`}
+      label={data.deck.parts > 1 ? `${data.deck.title} (${partNo}/${data.deck.parts})` : data.deck.title}
       doneLinks={[
-        next ? { href: `/slides/${id}`, label: `Next: part ${next}` } : { href: "/round", label: "Start a review round" },
+        next ? { href: `/slides/${id}`, label: `Next: lesson ${next}` } : { href: "/round", label: "Start a review round" },
         { href: `/slides/${id}`, label: "Back to the deck" },
       ].filter((l, i, a) => a.findIndex((x) => x.label === l.label) === i)}
     />

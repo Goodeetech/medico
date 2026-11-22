@@ -21,6 +21,6 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/decks/[id]
     if (err instanceof AiUnavailableError) return NextResponse.json({ error: "The AI service is unavailable right now." }, { status: 503 });
     if (err instanceof Error && err.message === "Unknown part") return NextResponse.json({ error: "Not found" }, { status: 404 });
     console.error("slide lesson generation failed", err);
-    return NextResponse.json({ error: "Couldn't write this part. Please try again." }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't write this lesson. Please try again." }, { status: 500 });
   }
 }

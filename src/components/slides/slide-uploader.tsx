@@ -8,6 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Card, Input, Label, Select } from "@/components/ui/primitives";
 import { extractSlides, UnsupportedFileError } from "@/lib/slides/extract";
 
+/** "disease-frequency_v2.pdf" → "Disease frequency v2" */
+function tidyTitle(fileName: string) {
+  const t = fileName.replace(/\.(pdf|pptx)$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 type Ready = { fileName: string; title: string; slides: string[]; readable: number };
 
 export function SlideUploader({ subjects, defaultSlug }: { subjects: { slug: string; name: string }[]; defaultSlug: string }) {
@@ -30,7 +36,7 @@ export function SlideUploader({ subjects, defaultSlug }: { subjects: { slug: str
       if (slides.join("").trim().length < 200) {
         setError("No text could be read from this file. If the slides are scanned images, export them from PowerPoint as PDF instead.");
       } else {
-        setReady({ fileName: file.name, title: file.name.replace(/\.(pdf|pptx)$/i, "").replace(/[_]+/g, " ").trim(), slides, readable });
+        setReady({ fileName: file.name, title: tidyTitle(file.name), slides, readable });
       }
     } catch (err) {
       setError(err instanceof UnsupportedFileError ? err.message : "This file couldn't be read. Try exporting it again as PDF.");

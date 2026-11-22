@@ -86,7 +86,7 @@ Questions (how the student proves understanding before moving on):
 - Boss: 1–2 tier-3 scenario questions integrating this part (0 if the slides are purely definitional).
 - Flashcards: 6–12 high-yield cards from the slides (front = cue/question, back = short answer).
 
-Concerns: if a slide states something that clearly contradicts standard textbooks or current WHO/Nigerian guidance, add {slide, note} saying what the slide says and what standard texts say, briefly. Teach the slide's content but mention the discrepancy in the section. Only flag clear contradictions; most decks have none. Never flag typos or style.
+Concerns: if a slide states something that clearly contradicts standard textbooks or current WHO/Nigerian guidance, add {slide, note} saying what the slide says and what standard texts say, briefly. Teach the slide's content but mention the discrepancy in the section. Only flag clear factual errors (a wrong formula, value, cause, drug or recommendation); most decks have none. Never flag simplifications, shorthand definitions commonly used in undergraduate teaching, typos or style.
 
 topic_slug: choose the curriculum topic that best matches this part. title: a short title for this part (e.g. "Measures of disease frequency").`;
 

@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** Opens a part, writing its lesson first if needed (about a minute, once). */
+/** Opens one lesson of a deck, writing it first if needed (about a minute, once). */
 export function PartButton({
   deckId,
   partNo,
@@ -32,7 +32,7 @@ export function PartButton({
   if (status === "ready") {
     return (
       <Link href={href} className={cn(buttonVariants({ variant, size: "lg" }), "w-full sm:w-auto")}>
-        {done ? "Go over it again" : started ? "Continue" : "Study this part"}
+        {done ? "Go over it again" : started ? "Continue" : "Study this lesson"}
       </Link>
     );
   }
@@ -43,14 +43,14 @@ export function PartButton({
     try {
       const res = await fetch(`/api/decks/${deckId}/parts/${partNo}`, { method: "POST" });
       const body = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
-      if (!res.ok) throw new Error(body.error ?? "Couldn't write this part. Please try again.");
+      if (!res.ok) throw new Error(body.error ?? "Couldn't write this lesson. Please try again.");
       if (body.status === "busy") {
-        setError("This part is already being written. Give it a minute, then refresh.");
+        setError("This lesson is already being written. Give it a minute, then refresh.");
         return;
       }
       router.push(href);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't write this part. Please try again.");
+      setError(err instanceof Error ? err.message : "Couldn't write this lesson. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -60,7 +60,7 @@ export function PartButton({
     <div className="w-full sm:w-auto">
       <Button variant={variant} size="lg" className="w-full sm:w-auto" onClick={write} disabled={busy}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-        {busy ? "Writing your lesson… (about a minute)" : status === "failed" ? "Try again" : "Start this part"}
+        {busy ? "Writing your lesson… (about a minute)" : status === "failed" ? "Try again" : "Start this lesson"}
       </Button>
       {error ? (
         <p role="alert" className="mt-2 text-xs text-danger">

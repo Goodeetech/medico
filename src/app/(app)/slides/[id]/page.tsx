@@ -33,7 +33,7 @@ async function Deck({ params }: { params: PageProps<"/slides/[id]">["params"] })
         <ArrowLeft className="size-4" aria-hidden />
         Your slides
       </Link>
-      <PageHeader eyebrow={deck.subject} title={deck.title} subtitle={`${deck.slideCount} slides in ${deck.parts.length} ${deck.parts.length === 1 ? "part" : "parts"}. Each part is written the first time you open it.`} />
+      <PageHeader eyebrow={deck.subject} title={deck.title} subtitle={`${deck.slideCount} slides in ${deck.parts.length} ${deck.parts.length === 1 ? "lesson" : "lessons"}. Each lesson is written the first time you open it.`} />
       <ol className="space-y-2.5">
         {deck.parts.map((p) => {
           const done = p.progress && p.progress.total > 0 && p.progress.passed === p.progress.total;
@@ -42,7 +42,7 @@ async function Deck({ params }: { params: PageProps<"/slides/[id]">["params"] })
               <Card className={cn("flex flex-col gap-3 sm:flex-row sm:items-center", p.partNo === firstUnfinished && "ring-1 ring-primary/30")}>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">Part {p.partNo}</span>
+                    <span className="text-xs font-semibold uppercase tracking-[0.08em] text-primary">Lesson {p.partNo}</span>
                     <Badge>
                       Slides {p.slideFrom}–{p.slideTo}
                     </Badge>
