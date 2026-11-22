@@ -80,9 +80,9 @@ async function Result({ params }: { params: PageProps<"/station/[id]/result">["p
                 <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full", s.done ? "bg-success text-white" : "bg-surface-3 text-muted")}>
                   {s.done ? <Check className="size-3" strokeWidth={3} aria-hidden /> : <X className="size-3" aria-hidden />}
                 </span>
-                <span className="min-w-0 flex-1 text-sm first-letter:uppercase">
-                  <span className="mr-1 text-xs tabular-nums text-subtle">{i + 1}.</span>
-                  {s.label}
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="mr-1.5 text-xs tabular-nums text-subtle">{i + 1}.</span>
+                  {s.label.charAt(0).toUpperCase() + s.label.slice(1)}
                   {s.critical ? <span className="ml-1.5 text-[0.6875rem] font-semibold uppercase text-danger">critical</span> : null}
                 </span>
                 <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted">{s.yourPosition ?? "–"}</span>
