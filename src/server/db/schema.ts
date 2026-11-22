@@ -728,3 +728,79 @@ export const aiUsage = pgTable(
   },
   (t) => [index("ai_usage_user_time_idx").on(t.userId, t.createdAt), userOwnedPolicy("ai_usage")],
 ).enableRLS();
+
+// ═════════════════════════ Clinical simulator (§5) ═════════════════════════
+// Case scripts are versioned code (src/server/clinical/cases.ts) while they are hand-curated;
+// encounters reference them by slug + version.
+
+export const encounterMode = pgEnum("encounter_mode", ["learning", "exam"]);
+export const encounterStatus = pgEnum("encounter_status", ["active", "scored", "abandoned"]);
+export const clinicalActionKind = pgEnum("clinical_action_kind", ["message", "examine", "investigate", "submit"]);
+
+export const clinicalEncounters = pgTable(
+  "clinical_encounters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    caseSlug: text("case_slug").notNull(),
+    caseVersion: integer("case_version").notNull(),
+    mode: encounterMode("mode").notNull().default("learning"),
+    timeLimitS: integer("time_limit_s"),
+    status: encounterStatus("status").notNull().default("active"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    diagnosis: text("diagnosis"),
+    plan: text("plan"),
+    /** Final score 0–1 after the critical-item cap; raw is before the cap. */
+    score: real("score"),
+    rawScore: real("raw_score"),
+    judgeSummary: text("judge_summary"),
+  },
+  (t) => [index("clinical_encounters_user_time_idx").on(t.userId, t.startedAt), userOwnedPolicy("clinical_encounters")],
+).enableRLS();
+
+/** One row per student action (message, examination, investigation, submission). */
+export const clinicalActions = pgTable(
+  "clinical_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    encounterId: uuid("encounter_id")
+      .notNull()
+      .references(() => clinicalEncounters.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    kind: clinicalActionKind("kind").notNull(),
+    /** The student's text, or the examined system / investigation code. */
+    input: text("input").notNull(),
+    /** Patient reply, findings or result shown to the student. */
+    output: text("output").notNull(),
+    turnKind: text("turn_kind"),
+    revealedFactKeys: text("revealed_fact_keys").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("clinical_actions_encounter_seq_uq").on(t.encounterId, t.seq),
+    userOwnedPolicy("clinical_actions"),
+  ],
+).enableRLS();
+
+export const encounterScores = pgTable(
+  "encounter_scores",
+  {
+    encounterId: uuid("encounter_id")
+      .notNull()
+      .references(() => clinicalEncounters.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    rubricItemId: text("rubric_item_id").notNull(),
+    awarded: boolean("awarded").notNull(),
+    /** Quote from the transcript supporting a judged award (judged items need evidence). */
+    evidence: text("evidence"),
+  },
+  (t) => [primaryKey({ columns: [t.encounterId, t.rubricItemId] }), userOwnedPolicy("encounter_scores")],
+).enableRLS();
