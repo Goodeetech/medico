@@ -161,7 +161,49 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
   );
 }
 
-export function SubjectView({ data }: { data: SubjectDetail }) {
+export type TopicStateInfo = { state: "done" | "in_progress" | "ready" | "no_lesson"; passed: number; total: number };
+
+/** Small state marker on each topic row: done ✓, in progress (ring), ready (filled dot), no lesson (empty ring). */
+function StateMarker({ info }: { info?: TopicStateInfo }) {
+  const state = info?.state ?? "no_lesson";
+  if (state === "done")
+    return (
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success text-white" title="Done">
+        <Check className="size-3" strokeWidth={3} aria-hidden />
+        <span className="sr-only">Done</span>
+      </span>
+    );
+  if (state === "in_progress")
+    return (
+      <span className="relative flex size-5 shrink-0 items-center justify-center rounded-full ring-2 ring-inset ring-primary" title={`${info!.passed}/${info!.total} parts`}>
+        <span className="size-2 rounded-full bg-primary" />
+        <span className="sr-only">In progress</span>
+      </span>
+    );
+  if (state === "ready")
+    return (
+      <span className="flex size-5 shrink-0 items-center justify-center" title="Lesson ready">
+        <span className="size-2.5 rounded-full bg-primary/70" />
+        <span className="sr-only">Lesson ready</span>
+      </span>
+    );
+  return (
+    <span className="flex size-5 shrink-0 items-center justify-center" title="No lesson yet">
+      <span className="size-2 rounded-full ring-[1.5px] ring-inset ring-border-strong" />
+      <span className="sr-only">No lesson yet</span>
+    </span>
+  );
+}
+
+export function SubjectView({
+  data,
+  states = {},
+  recommended = null,
+}: {
+  data: SubjectDetail;
+  states?: Record<string, TopicStateInfo>;
+  recommended?: string | null;
+}) {
   const topicTotal = data.specialties.reduce((n, s) => n + s.topics.length, 0);
 
   return (
@@ -241,12 +283,17 @@ export function SubjectView({ data }: { data: SubjectDetail }) {
                           href={`/learn/topic/${t.topicSlug}`}
                           className="group flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2 sm:gap-4 sm:px-5 sm:py-3.5"
                         >
-                          <span aria-hidden className="size-2 shrink-0 rounded-full ring-[1.5px] ring-inset ring-border-strong" />
+                          <StateMarker info={t.topicSlug ? states[t.topicSlug] : undefined} />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">{t.topicTitle}</p>
                             {t.systemName ? <p className="mt-0.5 truncate text-xs text-muted">{t.systemName}</p> : null}
                           </div>
-                          {t.isSample ? <Badge tone="warning">Sample</Badge> : null}
+                          {t.topicSlug && t.topicSlug === recommended ? <Badge tone="primary" dot>Recommended next</Badge> : null}
+                          {t.topicSlug && states[t.topicSlug]?.state === "in_progress" ? (
+                            <span className="text-xs font-medium tabular-nums text-primary">
+                              {states[t.topicSlug].passed}/{states[t.topicSlug].total}
+                            </span>
+                          ) : null}
                           {t.difficulty ? <Difficulty value={t.difficulty} className="hidden sm:flex" /> : null}
                           <ChevronRight
                             className="size-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"

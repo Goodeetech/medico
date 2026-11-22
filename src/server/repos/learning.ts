@@ -421,3 +421,27 @@ export async function listLessonsWithProgress(userId: string) {
     .orderBy(asc(subjects.sortOrder));
   return rows;
 }
+
+export type TopicState = "done" | "in_progress" | "ready" | "no_lesson";
+
+/** Per-topic learning state for this user (only topics that have a lesson appear; others are "no_lesson"). */
+export async function listTopicStates(userId: string): Promise<Map<string, { state: TopicState; passed: number; total: number }>> {
+  const rows = await db
+    .select({
+      slug: topics.slug,
+      total: count(lessonSections.id),
+      passed: sql<number>`count(${sectionProgress.lessonSectionId}) filter (where ${sectionProgress.status} = 'passed')`.mapWith(Number),
+    })
+    .from(lessons)
+    .innerJoin(topics, eq(lessons.topicId, topics.id))
+    .innerJoin(lessonSections, eq(lessonSections.lessonId, lessons.id))
+    .leftJoin(sectionProgress, and(eq(sectionProgress.lessonSectionId, lessonSections.id), eq(sectionProgress.userId, userId)))
+    .where(isNull(lessons.ownerId))
+    .groupBy(topics.slug);
+  return new Map(
+    rows.map((r) => [
+      r.slug,
+      { state: r.passed >= r.total ? "done" : r.passed > 0 ? "in_progress" : "ready", passed: r.passed, total: r.total },
+    ]),
+  );
+}

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { and, count, eq, isNull, lte, sql, sum } from "drizzle-orm";
-import { ArrowRight, BookOpen, ChevronRight, Flame, Repeat, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronRight, Clock3, Flame, Repeat, Sparkles, Zap } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
 import { ExamCard, PostingsCard, ProgressCard, QuickStats, SetupCard, YesterdayCard } from "@/components/views/home-view";
+import { buildDailyPlan, type PlanItem } from "@/server/learning/planner";
 import { currentPostings, nextExam, postingProgress, setupChecklist } from "@/server/learning/setup-status";
 import { listExams, listPostingsForUser } from "@/server/repos/profile";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ async function Home() {
 
   // 1. Profile (name + timezone).
   const [profile] = await db
-    .select({ name: userProfiles.displayName, tz: userProfiles.timezone })
+    .select({ name: userProfiles.displayName, tz: userProfiles.timezone, minutes: userProfiles.dailyGoalMinutes })
     .from(userProfiles)
     .where(eq(userProfiles.userId, user.id));
   const timeZone = profile?.tz ?? "Africa/Lagos";
@@ -84,6 +85,7 @@ async function Home() {
       slug: topics.slug,
       title: topics.title,
       subject: subjects.name,
+      subjectSlug: subjects.slug,
       total: count(lessonSections.id),
       passed: sql<number>`count(${sectionProgress.lessonSectionId}) filter (where ${sectionProgress.status} = 'passed')`.mapWith(Number),
     })
@@ -94,7 +96,7 @@ async function Home() {
     .innerJoin(lessonSections, eq(lessonSections.lessonId, lessons.id))
     .leftJoin(sectionProgress, and(eq(sectionProgress.lessonSectionId, lessonSections.id), eq(sectionProgress.userId, user.id)))
     .where(isNull(lessons.ownerId))
-    .groupBy(topics.slug, topics.title, subjects.name, subjects.sortOrder)
+    .groupBy(topics.slug, topics.title, subjects.name, subjects.slug, subjects.sortOrder)
     .orderBy(subjects.sortOrder);
 
   // 6. Postings and upcoming exams (setup checklist).
@@ -111,9 +113,22 @@ async function Home() {
         dateLabel: new Date(`${upcoming.examDate}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" }),
       }
     : null;
+  // 7. Today's plan (pure planner: reviews first, then lesson parts by priority).
+  const slugBySubjectName = new Map(postings.map((p) => [p.subjectName, p.subjectSlug]));
+  const plan = buildDailyPlan({
+    minutes: profile?.minutes ?? 30,
+    dueCount,
+    lessons: lessonRows.map((l) => ({ slug: l.slug, title: l.title, subjectSlug: l.subjectSlug, subjectName: l.subject, total: l.total, passed: l.passed })),
+    postings: postings.map((p) => ({ subjectSlug: p.subjectSlug, isMajor: p.isMajor, status: p.status })),
+    exams: exams.map((e) => ({ subjectSlug: e.subjectName ? (slugBySubjectName.get(e.subjectName) ?? null) : null, daysLeft: Math.round((new Date(`${e.examDate}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) / 86_400_000) })),
+  });
+
   const current = currentPostings(postings).map((p) => ({ postingName: p.postingName, subjectName: p.subjectName, progress: postingProgress(p, now) }));
 
-  const nextLesson = lessonRows.find((l) => l.passed < l.total);
+  // The big button starts the first lesson in Today's plan (falls back to any unfinished lesson).
+  const firstPlanned = plan.items.find((i) => i.kind === "lesson");
+  const nextLesson =
+    lessonRows.find((l) => firstPlanned && firstPlanned.href === `/study/${l.slug}`) ?? lessonRows.find((l) => l.passed < l.total);
   const firstName = profile?.name?.split(" ")[0];
 
   return (
@@ -144,7 +159,7 @@ async function Home() {
             {dueCount > 0
               ? `${dueCount} ${dueCount === 1 ? "card is" : "cards are"} due. Clear them first.`
               : nextLesson
-                ? `Keep going with ${nextLesson.title}`
+                ? `${nextLesson.passed > 0 ? "Keep going with" : "Start"} ${nextLesson.title}`
                 : "Pick a topic and start learning"}
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-white/70">
@@ -162,6 +177,8 @@ async function Home() {
           </Link>
         </div>
       </section>
+
+      <TodayPlan items={plan.items} planned={plan.plannedMinutes} goal={profile?.minutes ?? 30} />
 
       {/* Next exam + current posting: compact tiles on phones, full cards from sm up. */}
       <div className="sm:hidden">
@@ -227,6 +244,40 @@ function Stat({ icon, value, label }: { icon: React.ReactNode; value: React.Reac
       <p className="text-lg font-semibold leading-none tabular-nums">{value}</p>
       <p className="truncate text-[0.6875rem] text-muted">{label}</p>
     </div>
+  );
+}
+
+function TodayPlan({ items, planned, goal }: { items: PlanItem[]; planned: number; goal: number }) {
+  if (items.length === 0) return null;
+  return (
+    <Card className="p-0">
+      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
+        <h2 className="text-[0.9375rem] font-semibold">Today&apos;s plan</h2>
+        <span className="flex items-center gap-1 text-xs font-medium tabular-nums text-muted">
+          <Clock3 className="size-3.5" aria-hidden />
+          {planned} of {goal} min
+        </span>
+      </div>
+      <ol className="divide-y divide-border border-t border-border">
+        {items.map((item, i) => (
+          <li key={item.href + i}>
+            <Link href={item.href} className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2 sm:px-5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold tabular-nums text-primary-soft-fg">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{item.title}</p>
+                <p className="truncate text-xs text-muted">
+                  {item.kind === "review" ? "Lock in what you've learned before it fades" : `${item.subjectName} · ${item.reason}`}
+                </p>
+              </div>
+              <span className="shrink-0 text-xs font-medium tabular-nums text-muted">{item.minutes} min</span>
+              <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
