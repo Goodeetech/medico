@@ -336,8 +336,6 @@ export const exams = pgTable(
 // ═════════════════════════ Phase 2: content & learning engine ═════════════════════════
 // See docs/ARCHITECTURE.md §2.3 (content), §2.5 (engine), §2.8 (motivation), §3.9 (gates).
 
-const NIL_UUID = sql`'00000000-0000-0000-0000-000000000000'::uuid`;
-
 export const contentStatus = pgEnum("content_status", [
   "ai_draft",
   "source_grounded",
@@ -371,7 +369,9 @@ export const lessons = pgTable(
     ...timestamps,
   },
   (t) => [
-    uniqueIndex("lessons_topic_version_owner_uq").on(t.topicId, t.version, sql`coalesce(${t.ownerId}, ${NIL_UUID})`),
+    // One catalogue lesson per topic version; private (slide) lessons may share a topic.
+    uniqueIndex("lessons_topic_version_catalogue_uq").on(t.topicId, t.version).where(sql`${t.ownerId} is null`),
+    index("lessons_owner_idx").on(t.ownerId),
     catalogueReadPolicy("lessons"),
     ownerWritePolicy("lessons"),
   ],
@@ -389,6 +389,9 @@ export const lessonSections = pgTable(
     kind: text("kind").notNull(),
     title: text("title").notNull(),
     bodyMd: text("body_md").notNull(),
+    /** For lessons built from the user's slides: the slide range this section teaches. */
+    slideFrom: smallint("slide_from"),
+    slideTo: smallint("slide_to"),
     riskLevel: riskLevel("risk_level").notNull().default("normal"),
     /** Set when the section (text + its questions) was fact-checked against trusted sources. */
     checkedAt: timestamp("checked_at", { withTimezone: true }),
@@ -445,6 +448,8 @@ export const questions = pgTable(
     knowledgePointId: uuid("knowledge_point_id").references(() => knowledgePoints.id, { onDelete: "set null" }),
     /** Set when the question is a checkpoint for a lesson section (§3.9 gate 1). */
     lessonSectionId: uuid("lesson_section_id").references(() => lessonSections.id, { onDelete: "set null" }),
+    /** The lesson this question belongs to (needed for boss questions, which have no section). */
+    lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
     type: questionType("type").notNull(),
     /** 1 recall, 2 understanding, 3 application */
     tier: smallint("tier").notNull(),
@@ -461,6 +466,7 @@ export const questions = pgTable(
   (t) => [
     index("questions_topic_idx").on(t.topicId),
     index("questions_section_idx").on(t.lessonSectionId),
+    index("questions_lesson_idx").on(t.lessonId),
     check("questions_tier", sql`${t.tier} between 1 and 3`),
     check("questions_difficulty", sql`${t.difficulty} between 1 and 5`),
     catalogueReadPolicy("questions"),
@@ -494,6 +500,8 @@ export const flashcards = pgTable(
       .notNull()
       .references(() => topics.id, { onDelete: "cascade" }),
     knowledgePointId: uuid("knowledge_point_id").references(() => knowledgePoints.id, { onDelete: "set null" }),
+    /** The lesson that introduced this card. */
+    lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
     front: text("front").notNull(),
     back: text("back").notNull(),
     cardType: text("card_type").notNull().default("basic"),
@@ -502,7 +510,7 @@ export const flashcards = pgTable(
     ownerId: uuid("owner_id").references(() => authUsers.id, { onDelete: "cascade" }),
     ...timestamps,
   },
-  (t) => [index("flashcards_topic_idx").on(t.topicId), catalogueReadPolicy("flashcards"), ownerWritePolicy("flashcards")],
+  (t) => [index("flashcards_topic_idx").on(t.topicId), index("flashcards_lesson_idx").on(t.lessonId), catalogueReadPolicy("flashcards"), ownerWritePolicy("flashcards")],
 ).enableRLS();
 
 // ── Spaced repetition: one FSRS card per user per item ──
@@ -868,4 +876,68 @@ export const osceScores = pgTable(
     evidence: text("evidence"),
   },
   (t) => [primaryKey({ columns: [t.attemptId, t.itemId] }), userOwnedPolicy("osce_scores")],
+).enableRLS();
+
+// ───────────────────────────── Read with me: the user's own slides (§3.10) ─────────────────────────────
+
+/** A lecture deck. The file itself is never uploaded; only its extracted slide text is stored. */
+export const slideDecks = pgTable(
+  "slide_decks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    fileName: text("file_name").notNull(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subjects.id, { onDelete: "cascade" }),
+    slideCount: smallint("slide_count").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("slide_decks_user_time_idx").on(t.userId, t.createdAt), userOwnedPolicy("slide_decks")],
+).enableRLS();
+
+export const slidePages = pgTable(
+  "slide_pages",
+  {
+    deckId: uuid("deck_id")
+      .notNull()
+      .references(() => slideDecks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    n: smallint("n").notNull(),
+    text: text("text").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.deckId, t.n] }), userOwnedPolicy("slide_pages")],
+).enableRLS();
+
+export const deckPartStatus = pgEnum("deck_part_status", ["pending", "generating", "ready", "failed"]);
+
+/** A deck is studied in parts of consecutive slides; each part becomes one private lesson, generated on demand. */
+export const deckParts = pgTable(
+  "deck_parts",
+  {
+    deckId: uuid("deck_id")
+      .notNull()
+      .references(() => slideDecks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    partNo: smallint("part_no").notNull(),
+    slideFrom: smallint("slide_from").notNull(),
+    slideTo: smallint("slide_to").notNull(),
+    status: deckPartStatus("status").notNull().default("pending"),
+    title: text("title"),
+    lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "set null" }),
+    /** AI notes where a slide seems to disagree with standard texts: [{ slide, note }]. Not a fact-check. */
+    concerns: jsonb("concerns").$type<{ slide: number; note: string }[]>(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.deckId, t.partNo] }), userOwnedPolicy("deck_parts")],
 ).enableRLS();

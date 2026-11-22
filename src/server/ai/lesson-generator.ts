@@ -174,7 +174,7 @@ export async function saveLesson(slug: string, topicId: string, l: ContentLesson
     const qRows: (typeof questions.$inferInsert)[] = [];
     const oRows: (typeof questionOptions.$inferInsert)[] = [];
     const addQ = (id: string, sectionId: string | null, q: ContentLesson["boss"][number]) => {
-      qRows.push({ id, topicId, lessonSectionId: sectionId, type: q.tier === 3 ? "vignette" : "mcq", tier: q.tier, stem: q.stem, explanation: q.explanation, difficulty: q.tier === 3 ? 4 : 3, status: "ai_draft", generatedByModel: model });
+      qRows.push({ id, topicId, lessonId, lessonSectionId: sectionId, type: q.tier === 3 ? "vignette" : "mcq", tier: q.tier, stem: q.stem, explanation: q.explanation, difficulty: q.tier === 3 ? 4 : 3, status: "ai_draft", generatedByModel: model });
       q.options.forEach((o, k) => oRows.push({ id: stableId(`${id}:o${k}`), questionId: id, label: String.fromCharCode(65 + k), text: o.text, isCorrect: Boolean(o.correct), rationale: o.rationale, sortOrder: k }));
     };
 
@@ -186,7 +186,7 @@ export async function saveLesson(slug: string, topicId: string, l: ContentLesson
     await tx.insert(questions).values(qRows);
     await tx.insert(questionOptions).values(oRows);
     await tx.insert(flashcards).values(
-      l.flashcards.map((c, j) => ({ id: stableId(`${slug}:fc:${j}`), topicId, front: c.front, back: c.back, status: "ai_draft" as const, generatedByModel: model })),
+      l.flashcards.map((c, j) => ({ id: stableId(`${slug}:fc:${j}`), topicId, lessonId, front: c.front, back: c.back, status: "ai_draft" as const, generatedByModel: model })),
     );
     return { status: "created" as const, lessonId };
   });

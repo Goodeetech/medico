@@ -1,0 +1,46 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { LessonPlayer } from "@/components/learning/lesson-player";
+import { getCurrentUser } from "@/server/auth";
+import { getDeckPartPlayer } from "@/server/repos/slides";
+
+export const metadata: Metadata = { title: "Read with me" };
+
+export default function DeckPartPage({ params }: PageProps<"/deck/[id]/[part]">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-2xl px-4 pt-20">
+          <div className="h-40 animate-pulse rounded-card bg-surface-3" />
+        </div>
+      }
+    >
+      <Part params={params} />
+    </Suspense>
+  );
+}
+
+async function Part({ params }: { params: PageProps<"/deck/[id]/[part]">["params"] }) {
+  const { id, part } = await params;
+  const partNo = Number(part);
+  if (!/^[0-9a-f-]{36}$/.test(id) || !Number.isInteger(partNo) || partNo < 1) notFound();
+  const user = await getCurrentUser();
+  const data = await getDeckPartPlayer(user.id, id, partNo);
+  if (!data) notFound();
+  const next = partNo < data.deck.parts ? partNo + 1 : null;
+  return (
+    <LessonPlayer
+      topic={{ id: data.topicId, slug: "", title: data.title, subjectName: data.deck.subject }}
+      intro={data.intro}
+      sections={data.sections}
+      boss={data.boss}
+      closeHref={`/slides/${id}`}
+      label={`${data.deck.title} · part ${partNo} of ${data.deck.parts}`}
+      doneLinks={[
+        next ? { href: `/slides/${id}`, label: `Next: part ${next}` } : { href: "/round", label: "Start a review round" },
+        { href: `/slides/${id}`, label: "Back to the deck" },
+      ].filter((l, i, a) => a.findIndex((x) => x.label === l.label) === i)}
+    />
+  );
+}

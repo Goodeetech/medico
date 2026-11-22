@@ -164,8 +164,8 @@ const EXTRAS_JSON = {
 
 /** Boss-round cases and flashcards for the topic (no section text). */
 async function checkExtras(userId: string, topicId: string, topicTitle: string) {
-  const bossOnly = await loadQuestions(and(eq(questions.topicId, topicId), isNull(questions.lessonSectionId))!);
-  const cards = await db.select().from(flashcards).where(eq(flashcards.topicId, topicId)).orderBy(asc(flashcards.id));
+  const bossOnly = await loadQuestions(and(eq(questions.topicId, topicId), isNull(questions.lessonSectionId), isNull(questions.ownerId))!);
+  const cards = await db.select().from(flashcards).where(and(eq(flashcards.topicId, topicId), isNull(flashcards.ownerId))).orderBy(asc(flashcards.id));
 
   const input = [
     `Topic: ${topicTitle}`,

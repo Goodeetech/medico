@@ -71,11 +71,24 @@ export async function getLessonPlayer(userId: string, topicSlug: string) {
     .orderBy(sql`${lessons.version} desc`)
     .limit(1);
   if (!lesson) return { topic, lesson: null, sections: [], boss: [] as PlayerQuestion[] };
+  return { topic, lesson, ...(await loadLessonBody(userId, lesson.id)) };
+}
 
+/** Sections (with progress, sources and checkpoint pools) and boss questions of one lesson. */
+export async function loadLessonBody(userId: string, lessonId: string) {
   const sectionRows = await db
-    .select({ id: lessonSections.id, seq: lessonSections.seq, kind: lessonSections.kind, title: lessonSections.title, bodyMd: lessonSections.bodyMd, checkResult: lessonSections.checkResult })
+    .select({
+      id: lessonSections.id,
+      seq: lessonSections.seq,
+      kind: lessonSections.kind,
+      title: lessonSections.title,
+      bodyMd: lessonSections.bodyMd,
+      checkResult: lessonSections.checkResult,
+      slideFrom: lessonSections.slideFrom,
+      slideTo: lessonSections.slideTo,
+    })
     .from(lessonSections)
-    .where(eq(lessonSections.lessonId, lesson.id))
+    .where(eq(lessonSections.lessonId, lessonId))
     .orderBy(asc(lessonSections.seq));
   const sectionIds = sectionRows.map((s) => s.id);
 
@@ -94,7 +107,7 @@ export async function getLessonPlayer(userId: string, topicSlug: string) {
     db
       .select({ id: questions.id })
       .from(questions)
-      .where(and(eq(questions.topicId, topic.id), isNull(questions.lessonSectionId), eq(questions.tier, 3))),
+      .where(and(eq(questions.lessonId, lessonId), isNull(questions.lessonSectionId), eq(questions.tier, 3))),
   ]);
   const qMap = await loadQuestions([...pool.map((p) => p.id), ...bossRows.map((b) => b.id)]);
   const progressBy = new Map(progress.map((p) => [p.lessonSectionId, p]));
@@ -104,8 +117,6 @@ export async function getLessonPlayer(userId: string, topicSlug: string) {
   );
 
   return {
-    topic,
-    lesson,
     sections: sectionRows.map((s, i) => ({
       ...s,
       sources: sourceRows.filter((r) => r.sectionId === s.id).map((r) => ({ title: r.title, url: r.url })),
@@ -199,6 +210,19 @@ async function enrol(userId: string, item: { type: "question" | "flashcard"; id:
 
 export async function submitCheckpoint(userId: string, topicId: string, sectionId: string, answers: SubmittedAnswer[]) {
   const now = new Date();
+  // The section must belong to a lesson this user can see (catalogue or their own) on this topic,
+  // and every answered question must belong to that section.
+  const [owner] = await db
+    .select({ lessonId: lessons.id, ownerId: lessons.ownerId, topicId: lessons.topicId })
+    .from(lessonSections)
+    .innerJoin(lessons, eq(lessonSections.lessonId, lessons.id))
+    .where(eq(lessonSections.id, sectionId));
+  if (!owner || owner.topicId !== topicId || (owner.ownerId !== null && owner.ownerId !== userId)) throw new Error("Unknown section");
+  const inSection = await db
+    .select({ id: questions.id })
+    .from(questions)
+    .where(and(eq(questions.lessonSectionId, sectionId), inArray(questions.id, answers.map((a) => a.questionId))));
+  if (inSection.length !== new Set(answers.map((a) => a.questionId)).size) throw new Error("Question does not belong to this section");
   const graded = await grade(answers);
   const passed = checkpointPassed(graded.map((g) => ({ correct: g.topicCorrect, tier: g.tier })));
 
@@ -242,9 +266,9 @@ export async function submitCheckpoint(userId: string, topicId: string, sectionI
   for (const g of graded) {
     await enrol(userId, { type: "question", id: g.questionId, topicId, tier: g.tier }, g.topicCorrect ? 3 : 1, now, { responseMs: g.responseMs, correct: g.topicCorrect });
   }
-  // Passing a section also schedules the topic's flashcards for review.
+  // Passing a section also schedules this lesson's flashcards for review.
   if (next.status === "passed" && prev?.status !== "passed") {
-    const cards = await db.select({ id: flashcards.id }).from(flashcards).where(eq(flashcards.topicId, topicId));
+    const cards = await db.select({ id: flashcards.id }).from(flashcards).where(eq(flashcards.lessonId, owner.lessonId));
     for (const c of cards) await enrol(userId, { type: "flashcard", id: c.id, topicId, tier: 1 }, 3, now, {});
   }
   await recordRound(userId, now, graded.length);

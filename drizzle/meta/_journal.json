@@ -43,6 +43,13 @@
       "when": 1795375046219,
       "tag": "0005_osce",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795380246944,
+      "tag": "0006_read_with_me",
+      "breakpoints": true
     }
   ]
 }

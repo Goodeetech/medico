@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowRight, BookOpen, Check, ExternalLink, Flame, Lock, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, Flame, Lock, Presentation, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 import { submitCheckpointAction } from "@/app/(app)/learn/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,56 @@ export type PlayerSection = {
   checkpoint: QuizQuestion[];
   /** Trusted pages this part was fact-checked against. */
   sources: { title: string; url: string }[];
+  /** Lessons from the user's own slides: the slide text this part teaches, and AI notes on apparent slide errors. */
+  slideFrom?: number | null;
+  slideTo?: number | null;
+  slides?: { n: number; text: string }[];
+  concerns?: { slide: number; note: string }[];
 };
+
+/** The original slide text a part was taught from (collapsed by default). */
+function FromYourSlides({ section }: { section: PlayerSection }) {
+  if (!section.slides?.length) return null;
+  const range = section.slideFrom === section.slideTo ? `slide ${section.slideFrom}` : `slides ${section.slideFrom}–${section.slideTo}`;
+  return (
+    <details className="group mt-8 rounded-xl border border-border bg-surface">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium text-foreground-2 [&::-webkit-details-marker]:hidden">
+        <Presentation className="size-4 text-primary" aria-hidden />
+        <span className="flex-1">From your {range}</span>
+        <ChevronDown className="size-4 text-subtle transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-3 border-t border-border px-4 py-3">
+        {section.slides.map((sl) => (
+          <div key={sl.n}>
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-subtle">Slide {sl.n}</p>
+            <p className="mt-1 whitespace-pre-line text-[0.8125rem] leading-relaxed text-muted">{sl.text || "(no text)"}</p>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Where a slide seems to disagree with standard texts. An AI note, not a verified check. */
+function SlideConcerns({ concerns }: { concerns?: { slide: number; note: string }[] }) {
+  if (!concerns?.length) return null;
+  return (
+    <div className="mt-6 rounded-xl bg-warning-soft px-4 py-3 ring-1 ring-inset ring-warning/20">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
+        <AlertTriangle className="size-3.5" aria-hidden />
+        Worth confirming with your lecturer
+      </p>
+      <ul className="mt-1.5 space-y-1.5 text-[0.8125rem] leading-relaxed text-foreground-2">
+        {concerns.map((c) => (
+          <li key={`${c.slide}-${c.note.slice(0, 20)}`}>
+            <span className="font-semibold">Slide {c.slide}:</span> {c.note}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[0.6875rem] text-muted">AI note comparing the slide with standard texts; not a verified check.</p>
+    </div>
+  );
+}
 
 /** "Checked against" list under each part: the trusted pages the content was verified with. */
 function CheckedAgainst({ sources }: { sources: { title: string; url: string }[] }) {
@@ -79,11 +128,20 @@ export function LessonPlayer({
   intro,
   sections: initialSections,
   boss,
+  closeHref,
+  label,
+  doneLinks,
 }: {
   topic: { id: string; slug: string; title: string; subjectName: string };
   intro: string | null;
   sections: PlayerSection[];
   boss: QuizQuestion[];
+  /** Where the close button goes (default: the topic page). */
+  closeHref?: string;
+  /** Text after "Part n of m" (default: the topic title). */
+  label?: string;
+  /** Buttons on the finish screen (default: review round + choose another topic). */
+  doneLinks?: { href: string; label: string }[];
 }) {
   const [sections, setSections] = useState(initialSections);
   const firstOpen = sections.findIndex((s) => s.status !== "passed");
@@ -168,7 +226,7 @@ export function LessonPlayer({
       <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-2xl items-center gap-3 px-4">
           <Link
-            href={`/learn/topic/${topic.slug}`}
+            href={closeHref ?? `/learn/topic/${topic.slug}`}
             aria-label="Close lesson"
             className="-ml-1.5 flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-foreground"
           >
@@ -193,7 +251,7 @@ export function LessonPlayer({
         {phase === "read" && section ? (
           <article key={`${section.id}-${attempt}`} className="animate-fade-up">
             <p className="text-xs font-semibold uppercase tracking-[0.09em] text-primary">
-              Part {index + 1} of {sections.length} · {topic.title}
+              Part {index + 1} of {sections.length} · {label ?? topic.title}
             </p>
             {index === 0 && intro && attempt === 0 ? <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted">{intro}</p> : null}
             <h1 className="mt-3 text-[1.5rem] font-semibold leading-tight tracking-[-0.02em]">{section.title}</h1>
@@ -204,6 +262,8 @@ export function LessonPlayer({
               </p>
             ) : null}
             <RichText text={section.bodyMd} className="mt-5" />
+            <SlideConcerns concerns={section.concerns} />
+            <FromYourSlides section={section} />
             <CheckedAgainst sources={section.sources} />
           </article>
         ) : null}
@@ -235,12 +295,14 @@ export function LessonPlayer({
               Everything you answered is now in your review queue. It comes back just before you&apos;d forget it.
             </p>
             <div className="mt-8 flex w-full max-w-xs flex-col gap-2.5">
-              <Button asChild size="lg">
-                <Link href="/round">Start a review round</Link>
-              </Button>
-              <Button asChild size="lg" variant="secondary">
-                <Link href="/learn">Choose another topic</Link>
-              </Button>
+              {(doneLinks ?? [
+                { href: "/round", label: "Start a review round" },
+                { href: "/learn", label: "Choose another topic" },
+              ]).map((l, i) => (
+                <Button key={l.label} asChild size="lg" variant={i === 0 ? "primary" : "secondary"}>
+                  <Link href={l.href}>{l.label}</Link>
+                </Button>
+              ))}
             </div>
           </div>
         ) : null}
