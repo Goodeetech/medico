@@ -155,6 +155,7 @@ export async function getDeckPartPlayer(userId: string, deckId: string, partNo: 
 
   return {
     deck: { id: deckId, title: row.deckTitle, subject: row.subject, partNo, parts: row.parts },
+    lessonId: row.lessonId,
     title: row.partTitle ?? row.deckTitle,
     topicId: lesson.topicId,
     intro: lesson.intro,

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, Flame, Lock, Presentation, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, Flame, Lock, MessageCircleQuestion, Presentation, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 import { submitCheckpointAction } from "@/app/(app)/learn/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { TutorSheet } from "@/components/tutor/tutor-sheet";
 import { QuizCard, type QuizQuestion } from "./quiz-card";
 import { RichText } from "./rich-text";
+import { TeachBack } from "./teach-back";
 
 export type PlayerSection = {
   id: string;
@@ -109,7 +111,7 @@ function CheckedAgainst({ sources }: { sources: { title: string; url: string }[]
   );
 }
 
-type Phase = "read" | "quiz" | "result" | "boss" | "done";
+type Phase = "read" | "quiz" | "result" | "teachback" | "boss" | "done";
 type Result = { passed: boolean; status: string; xp: number; correct: number; total: number; misses: QuizQuestion[] };
 
 const CHECKPOINT_SIZE = 3;
@@ -131,8 +133,13 @@ export function LessonPlayer({
   closeHref,
   label,
   doneLinks,
+  lessonId,
+  teachBack,
 }: {
   topic: { id: string; slug: string; title: string; subjectName: string };
+  lessonId: string;
+  /** "Explain it back" gate: what to explain, and whether it has been passed before. */
+  teachBack: { prompt: string; passed: boolean };
   intro: string | null;
   sections: PlayerSection[];
   boss: QuizQuestion[];
@@ -146,7 +153,10 @@ export function LessonPlayer({
   const [sections, setSections] = useState(initialSections);
   const firstOpen = sections.findIndex((s) => s.status !== "passed");
   const [index, setIndex] = useState(firstOpen === -1 ? sections.length : firstOpen);
-  const [phase, setPhase] = useState<Phase>(firstOpen === -1 ? (boss.length ? "boss" : "done") : "read");
+  const [teachBackPassed, setTeachBackPassed] = useState(teachBack.passed);
+  const afterSections = (): Phase => (!teachBackPassed ? "teachback" : boss.length ? "boss" : "done");
+  const [phase, setPhase] = useState<Phase>(firstOpen === -1 ? (teachBack.passed ? (boss.length ? "boss" : "done") : "teachback") : "read");
+  const [tutorOpen, setTutorOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [qIndex, setQIndex] = useState(0);
   const [answers, setAnswers] = useState<{ questionId: string; optionId: string; responseMs: number; correct: boolean }[]>([]);
@@ -158,6 +168,8 @@ export function LessonPlayer({
   const [pending, startTransition] = useTransition();
 
   const section = sections[index];
+  /** The section the tutor talks about: the current one, or the last one once all are done. */
+  const tutorSection = sections[Math.min(index, sections.length - 1)];
   const quiz = useMemo(() => (section ? drawCheckpoint(section.checkpoint, section.attempts + attempt) : []), [section, attempt]);
   const passedCount = sections.filter((s) => s.status === "passed").length;
   const progress = sections.length ? passedCount / sections.length : 1;
@@ -210,7 +222,7 @@ export function LessonPlayer({
         setPhase("read");
       } else {
         setIndex(sections.length);
-        setPhase(boss.length ? "boss" : "done");
+        setPhase(afterSections());
       }
     } else {
       setAttempt((a) => a + 1);
@@ -235,6 +247,16 @@ export function LessonPlayer({
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Lesson progress">
             <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.max(progress * 100, 3)}%` }} />
           </div>
+          {tutorSection ? (
+            <button
+              type="button"
+              onClick={() => setTutorOpen(true)}
+              className="flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary-soft-fg hover:bg-primary-soft/80"
+            >
+              <MessageCircleQuestion className="size-3.5" aria-hidden />
+              Ask
+            </button>
+          ) : null}
           {combo >= 2 ? (
             <span className="flex items-center gap-1 text-xs font-semibold tabular-nums text-warning animate-fade-in">
               <Flame className="size-4" aria-hidden />×{combo}
@@ -261,6 +283,19 @@ export function LessonPlayer({
                 Let&apos;s look at it again. Focus on the parts you missed, then try a fresh check.
               </p>
             ) : null}
+            {section.status === "stuck" || section.attempts >= 2 ? (
+              <button
+                type="button"
+                onClick={() => setTutorOpen(true)}
+                className="mt-4 flex w-full items-center gap-3 rounded-xl border border-primary/25 bg-primary-soft/50 px-4 py-3 text-left hover:bg-primary-soft"
+              >
+                <MessageCircleQuestion className="size-5 shrink-0 text-primary" aria-hidden />
+                <span className="text-sm">
+                  <span className="block font-semibold text-foreground">Stuck on this part?</span>
+                  <span className="text-muted">The tutor knows which questions you missed and will explain it another way.</span>
+                </span>
+              </button>
+            ) : null}
             <RichText text={section.bodyMd} className="mt-5" />
             <SlideConcerns concerns={section.concerns} />
             <FromYourSlides section={section} />
@@ -281,7 +316,26 @@ export function LessonPlayer({
           />
         ) : null}
 
-        {phase === "result" && result ? <CheckpointResult result={result} sectionTitle={section?.title ?? ""} /> : null}
+        {phase === "result" && result ? <CheckpointResult result={result} sectionTitle={section?.title ?? ""} onAskTutor={() => setTutorOpen(true)} /> : null}
+
+        {phase === "teachback" ? (
+          <TeachBack
+            lessonId={lessonId}
+            title={label ?? topic.title}
+            prompt={teachBack.prompt}
+            onPassed={(xp) => {
+              setTeachBackPassed(true);
+              setSessionXp((x) => x + xp);
+              setPhase(boss.length ? "boss" : "done");
+              window.scrollTo({ top: 0 });
+            }}
+            onLater={() => {
+              setPhase(boss.length ? "boss" : "done");
+              window.scrollTo({ top: 0 });
+            }}
+            onAskTutor={() => setTutorOpen(true)}
+          />
+        ) : null}
 
         {phase === "boss" ? <BossRound boss={boss} topicTitle={topic.title} onDone={() => setPhase("done")} /> : null}
 
@@ -290,10 +344,23 @@ export function LessonPlayer({
             <div className="flex size-20 items-center justify-center rounded-full bg-primary-soft text-primary ring-8 ring-primary-soft/40">
               <Trophy className="size-9" aria-hidden />
             </div>
-            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">{topic.title}: all parts done</h1>
+            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">{teachBackPassed ? `${topic.title}: learned` : `${topic.title}: all parts done`}</h1>
             <p className="mt-2 max-w-sm text-[0.9375rem] leading-relaxed text-muted">
               Everything you answered is now in your review queue. It comes back just before you&apos;d forget it.
             </p>
+            {!teachBackPassed ? (
+              <button
+                type="button"
+                onClick={() => setPhase("teachback")}
+                className="mt-5 flex w-full max-w-xs items-center gap-3 rounded-xl border border-accent/25 bg-accent-soft px-4 py-3 text-left"
+              >
+                <MessageCircleQuestion className="size-5 shrink-0 text-accent" aria-hidden />
+                <span className="text-sm">
+                  <span className="block font-semibold text-foreground">One step left: explain it back</span>
+                  <span className="text-muted">It only counts as learned once you can teach it.</span>
+                </span>
+              </button>
+            ) : null}
             <div className="mt-8 flex w-full max-w-xs flex-col gap-2.5">
               {(doneLinks ?? [
                 { href: "/round", label: "Start a review round" },
@@ -339,11 +406,15 @@ export function LessonPlayer({
           </div>
         </footer>
       ) : null}
+
+      {tutorOpen && tutorSection ? (
+        <TutorSheet sectionId={tutorSection.id} sectionTitle={tutorSection.title} stuck={tutorSection.status === "stuck" || tutorSection.attempts >= 2} onClose={() => setTutorOpen(false)} />
+      ) : null}
     </div>
   );
 }
 
-function CheckpointResult({ result, sectionTitle }: { result: Result; sectionTitle: string }) {
+function CheckpointResult({ result, sectionTitle, onAskTutor }: { result: Result; sectionTitle: string; onAskTutor: () => void }) {
   if (result.passed) {
     return (
       <div className="flex flex-col items-center pt-8 text-center animate-fade-up">
@@ -375,11 +446,17 @@ function CheckpointResult({ result, sectionTitle }: { result: Result; sectionTit
           </p>
         </div>
       </div>
-      {result.status === "stuck" ? (
-        <p className="mt-4 rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm leading-relaxed text-warning ring-1 ring-inset ring-warning/20">
-          This part is proving tricky. Re-read it slowly; when the AI tutor is switched on it will explain it a different way.
-        </p>
-      ) : null}
+      <button
+        type="button"
+        onClick={onAskTutor}
+        className="mt-4 flex w-full items-center gap-3 rounded-xl border border-primary/25 bg-primary-soft/50 px-4 py-3 text-left hover:bg-primary-soft"
+      >
+        <MessageCircleQuestion className="size-5 shrink-0 text-primary" aria-hidden />
+        <span className="text-sm">
+          <span className="block font-semibold text-foreground">{result.status === "stuck" ? "This part is proving tricky" : "Not sure why?"}</span>
+          <span className="text-muted">Ask the tutor: it knows what you missed and will explain it another way.</span>
+        </span>
+      </button>
       <h2 className="mt-6 text-sm font-semibold">What to focus on</h2>
       <ul className="mt-3 space-y-3">
         {result.misses.map((q) => (

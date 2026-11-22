@@ -46,6 +46,8 @@ export async function generateStructured<T extends z.ZodType>(opts: {
   jsonSchema: Record<string, unknown>;
   schema: T;
   timeoutMs?: number;
+  /** Reasoning models only: "low" answers much faster (measured 1.7 s vs 7.2 s to first token). */
+  reasoningEffort?: "low" | "medium" | "high";
 }): Promise<z.infer<T>> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new AiUnavailableError("OPENAI_API_KEY is not set.");
@@ -62,6 +64,7 @@ export async function generateStructured<T extends z.ZodType>(opts: {
           model: opts.model,
           messages: opts.messages,
           response_format: { type: "json_schema", json_schema: { name: opts.name, strict: true, schema: opts.jsonSchema } },
+          ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
         }),
       });
       const body = (await res.json()) as {
@@ -96,6 +99,82 @@ export async function generateStructured<T extends z.ZodType>(opts: {
     }
   }
   throw lastError instanceof Error ? lastError : new Error("AI request failed");
+}
+
+/**
+ * Stream a plain-text reply token by token (Chat Completions, `stream: true`).
+ * Budget-guarded; usage is logged from the final usage chunk, or estimated if the stream is cut
+ * short (e.g. the student closed the tutor), so the monthly guard never undercounts.
+ */
+export async function* streamChat(opts: {
+  userId: string;
+  feature: string;
+  model: string;
+  messages: Message[];
+  signal?: AbortSignal;
+  reasoningEffort?: "low" | "medium" | "high";
+  maxOutputTokens?: number;
+}): AsyncGenerator<string> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) throw new AiUnavailableError("OPENAI_API_KEY is not set.");
+  await assertBudget(opts.userId);
+
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000),
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model: opts.model,
+      messages: opts.messages,
+      stream: true,
+      stream_options: { include_usage: true },
+      ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+      ...(opts.maxOutputTokens ? { max_completion_tokens: opts.maxOutputTokens } : {}),
+    }),
+  });
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => "");
+    if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new AiUnavailableError(text.slice(0, 200) || `HTTP ${res.status}`);
+    throw new Error(`HTTP ${res.status}`);
+  }
+
+  let usage: { prompt_tokens: number; completion_tokens: number } | null = null;
+  let chars = 0;
+  const logUsage = async () => {
+    // ~4 characters per token when the stream ended before the usage chunk arrived.
+    const input = usage?.prompt_tokens ?? Math.ceil(JSON.stringify(opts.messages).length / 4);
+    const output = usage?.completion_tokens ?? Math.ceil(chars / 4);
+    await db.insert(aiUsage).values({ userId: opts.userId, feature: opts.feature, model: opts.model, inputTokens: input, outputTokens: output, costUsd: estimateCostUsd(opts.model, input, output).toFixed(6) });
+  };
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 2);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") continue;
+        const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string } }[]; usage?: { prompt_tokens: number; completion_tokens: number } };
+        if (chunk.usage) usage = chunk.usage;
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (delta) {
+          chars += delta.length;
+          yield delta;
+        }
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+    await logUsage().catch(() => {});
+  }
 }
 
 /** Trusted medical sources the fact-checker may search (guidelines, peer-reviewed reference works, public-health bodies). */

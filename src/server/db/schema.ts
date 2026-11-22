@@ -941,3 +941,63 @@ export const deckParts = pgTable(
   },
   (t) => [primaryKey({ columns: [t.deckId, t.partNo] }), userOwnedPolicy("deck_parts")],
 ).enableRLS();
+
+// ───────────────────────────── AI tutor & teach-back (§2.6, §3.9 gate 2) ─────────────────────────────
+
+/** A tutor conversation, optionally anchored to the lesson section it was opened from. */
+export const tutorThreads = pgTable(
+  "tutor_threads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    lessonSectionId: uuid("lesson_section_id").references(() => lessonSections.id, { onDelete: "set null" }),
+    topicId: uuid("topic_id").references(() => topics.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("tutor_threads_user_time_idx").on(t.userId, t.updatedAt),
+    index("tutor_threads_user_section_idx").on(t.userId, t.lessonSectionId),
+    userOwnedPolicy("tutor_threads"),
+  ],
+).enableRLS();
+
+export const tutorMessages = pgTable(
+  "tutor_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id")
+      .notNull()
+      .references(() => tutorThreads.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    /** user · assistant */
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tutor_messages_thread_time_idx").on(t.threadId, t.createdAt), check("tutor_messages_role", sql`${t.role} in ('user', 'assistant')`), userOwnedPolicy("tutor_messages")],
+).enableRLS();
+
+/** "Explain it back": the student's own explanation of a lesson, marked by the reasoning model. */
+export const teachBacks = pgTable(
+  "teach_backs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    answer: text("answer").notNull(),
+    score: real("score").notNull(),
+    passed: boolean("passed").notNull(),
+    feedback: jsonb("feedback").$type<{ covered: string[]; missed: string[]; misconceptions: string[]; fix: string }>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("teach_backs_user_lesson_idx").on(t.userId, t.lessonId), userOwnedPolicy("teach_backs")],
+).enableRLS();

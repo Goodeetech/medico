@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LessonPlayer } from "@/components/learning/lesson-player";
 import { getCurrentUser } from "@/server/auth";
 import { getLessonPlayer } from "@/server/repos/learning";
+import { latestTeachBack, teachBackPrompt } from "@/server/tutor/teach-back";
 
 export const metadata: Metadata = { title: "Study" };
 
@@ -20,9 +21,12 @@ async function Study({ params }: { params: PageProps<"/study/[slug]">["params"] 
   const user = await getCurrentUser();
   const data = await getLessonPlayer(user.id, slug);
   if (!data?.lesson) notFound();
+  const tb = await latestTeachBack(user.id, data.lesson.id);
   return (
     <LessonPlayer
       topic={{ id: data.topic.id, slug: data.topic.slug, title: data.topic.title, subjectName: data.topic.subjectName }}
+      lessonId={data.lesson.id}
+      teachBack={{ prompt: teachBackPrompt(data.topic.title, data.sections.map((s) => s.title)), passed: Boolean(tb?.passed) }}
       intro={data.lesson.intro}
       sections={data.sections}
       boss={data.boss}
