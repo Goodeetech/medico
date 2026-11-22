@@ -804,3 +804,68 @@ export const encounterScores = pgTable(
   },
   (t) => [primaryKey({ columns: [t.encounterId, t.rubricItemId] }), userOwnedPolicy("encounter_scores")],
 ).enableRLS();
+
+// ═════════════════════════ OSCE (§6) ═════════════════════════
+// Stations are versioned code (src/server/osce/stations.ts); attempts reference slug + version.
+
+export const osceAttempts = pgTable(
+  "osce_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    stationSlug: text("station_slug").notNull(),
+    stationVersion: integer("station_version").notNull(),
+    status: encounterStatus("status").notNull().default("active"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    score: real("score"),
+    rawScore: real("raw_score"),
+    sequenceScore: real("sequence_score"),
+    /** Examiner's global rating 1–5. */
+    globalRating: smallint("global_rating"),
+    examinerComment: text("examiner_comment"),
+  },
+  (t) => [index("osce_attempts_user_time_idx").on(t.userId, t.startedAt), userOwnedPolicy("osce_attempts")],
+).enableRLS();
+
+/** One row per narrated step or answer. */
+export const osceActions = pgTable(
+  "osce_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => osceAttempts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    /** narrate · answer */
+    kind: text("kind").notNull(),
+    input: text("input").notNull(),
+    output: text("output").notNull(),
+    /** Steps recognised in this narration, in the order performed. */
+    stepKeys: text("step_keys").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("osce_actions_attempt_seq_uq").on(t.attemptId, t.seq), userOwnedPolicy("osce_actions")],
+).enableRLS();
+
+export const osceScores = pgTable(
+  "osce_scores",
+  {
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => osceAttempts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    /** step:<key> or question:<id> */
+    itemId: text("item_id").notNull(),
+    awarded: boolean("awarded").notNull(),
+    evidence: text("evidence"),
+  },
+  (t) => [primaryKey({ columns: [t.attemptId, t.itemId] }), userOwnedPolicy("osce_scores")],
+).enableRLS();

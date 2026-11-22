@@ -36,6 +36,13 @@
       "when": 1795373231386,
       "tag": "0004_clinical",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795375046219,
+      "tag": "0005_osce",
+      "breakpoints": true
     }
   ]
 }
