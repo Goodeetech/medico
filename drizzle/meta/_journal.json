@@ -57,6 +57,13 @@
       "when": 1795383235014,
       "tag": "0007_tutor",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795592286540,
+      "tag": "0008_lesson_gates",
+      "breakpoints": true
     }
   ]
 }

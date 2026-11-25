@@ -26,6 +26,7 @@ import { computeMastery, type AcademicLabel } from "@/server/learning/mastery";
 import { activityGrid, calibration, calibrationNote, domainSkills } from "@/server/learning/progress";
 import { getStation } from "@/server/osce/stations";
 import { getLearnerStats } from "./learning";
+import { learnedLessonIds, listDueChecks } from "./lesson-gates";
 
 const DAY = 86_400_000;
 /** Mastery is predicted recall a week ahead (§3.5), so a topic crammed today doesn't look mastered. */
@@ -49,6 +50,8 @@ export type TopicProgress = {
   sectionsPassed: number;
   sectionsTotal: number;
   explainedBack: boolean;
+  /** A lesson on this topic passed its 24-hour check. */
+  learned: boolean;
 };
 
 export async function getProgress(userId: string) {
@@ -59,7 +62,7 @@ export async function getProgress(userId: string) {
   ]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: profile?.tz ?? "Africa/Lagos" }).format(now);
 
-  const [memory, lessonRows, encounterRows, osceRows, calibrationRows, dayRows] = await Promise.all([
+  const [memory, lessonRows, encounterRows, osceRows, calibrationRows, dayRows, dueChecks, learnedIds] = await Promise.all([
     // Every card in spaced repetition, with its topic.
     db
       .select({
@@ -117,6 +120,8 @@ export async function getProgress(userId: string) {
       .select({ day: streakDays.day, items: streakDays.itemsAnswered })
       .from(streakDays)
       .where(and(eq(streakDays.userId, userId), sql`${streakDays.day} >= (${today}::date - 90)`)),
+    listDueChecks(userId, now),
+    learnedLessonIds(userId),
   ]);
 
   // ── Memory: recall now and a week ahead, per card ──
@@ -179,6 +184,7 @@ export async function getProgress(userId: string) {
       sectionsPassed: lessonsHere.reduce((s, l) => s + l.passed, 0),
       sectionsTotal: lessonsHere.reduce((s, l) => s + l.total, 0),
       explainedBack: lessonsHere.some((l) => l.explained),
+      learned: lessonsHere.some((l) => learnedIds.has(l.lessonId)),
     };
   });
   topicsOut.sort((a, b) => a.mastery - b.mastery || b.slipping - a.slipping);
@@ -208,6 +214,7 @@ export async function getProgress(userId: string) {
 
   return {
     stats,
+    dueChecks,
     memory: { cards: cards.length, strength: memoryStrength, slipping: cards.filter((c) => c.now < SLIPPING).length },
     topics: topicsOut,
     clinical: {

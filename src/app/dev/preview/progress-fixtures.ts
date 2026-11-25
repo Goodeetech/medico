@@ -10,13 +10,14 @@ const activityDays = Array.from({ length: 70 }, (_, i) => {
 });
 
 export const progress: ProgressData = {
+  dueChecks: [{ lessonId: "x", title: "Screening", href: "/check/x" }],
   stats: { totalXp: 2140, level: levelFor(2140), streak: 12, freezes: 1, todayDone: true, dueCount: 23 },
   memory: { cards: 186, strength: 0.84, slipping: 14 },
   topics: [
-    { slug: "acute-kidney-injury", title: "Acute kidney injury", subject: "Medicine", label: "learning", mastery: 0.31, recall: 0.62, understanding: 0.44, application: 0.3, itemsLearned: 9, itemsAvailable: 22, slipping: 5, sectionsPassed: 3, sectionsTotal: 5, explainedBack: false },
-    { slug: "screening", title: "Screening", subject: "Community Medicine", label: "familiar", mastery: 0.58, recall: 0.81, understanding: 0.66, application: 0.52, itemsLearned: 16, itemsAvailable: 20, slipping: 2, sectionsPassed: 4, sectionsTotal: 4, explainedBack: false },
-    { slug: "appendicitis", title: "Acute appendicitis", subject: "Surgery", label: "proficient", mastery: 0.77, recall: 0.86, understanding: 0.79, application: 0.71, itemsLearned: 18, itemsAvailable: 19, slipping: 0, sectionsPassed: 4, sectionsTotal: 4, explainedBack: true },
-    { slug: "heart-failure", title: "Heart failure", subject: "Medicine", label: "mastered", mastery: 0.88, recall: 0.92, understanding: 0.87, application: 0.85, itemsLearned: 24, itemsAvailable: 24, slipping: 0, sectionsPassed: 5, sectionsTotal: 5, explainedBack: true },
+    { slug: "acute-kidney-injury", title: "Acute kidney injury", subject: "Medicine", label: "learning", mastery: 0.31, recall: 0.62, understanding: 0.44, application: 0.3, itemsLearned: 9, itemsAvailable: 22, slipping: 5, sectionsPassed: 3, sectionsTotal: 5, explainedBack: false, learned: false },
+    { slug: "screening", title: "Screening", subject: "Community Medicine", label: "familiar", mastery: 0.58, recall: 0.81, understanding: 0.66, application: 0.52, itemsLearned: 16, itemsAvailable: 20, slipping: 2, sectionsPassed: 4, sectionsTotal: 4, explainedBack: false, learned: false },
+    { slug: "appendicitis", title: "Acute appendicitis", subject: "Surgery", label: "proficient", mastery: 0.77, recall: 0.86, understanding: 0.79, application: 0.71, itemsLearned: 18, itemsAvailable: 19, slipping: 0, sectionsPassed: 4, sectionsTotal: 4, explainedBack: true, learned: false },
+    { slug: "heart-failure", title: "Heart failure", subject: "Medicine", label: "mastered", mastery: 0.88, recall: 0.92, understanding: 0.87, application: 0.85, itemsLearned: 24, itemsAvailable: 24, slipping: 0, sectionsPassed: 5, sectionsTotal: 5, explainedBack: true, learned: true },
   ],
   clinical: {
     cases: 7,
@@ -58,6 +59,7 @@ export const progress: ProgressData = {
 
 export const progressEmpty: ProgressData = {
   ...progress,
+  dueChecks: [],
   stats: { totalXp: 0, level: levelFor(0), streak: 0, freezes: 0, todayDone: false, dueCount: 0 },
   memory: { cards: 0, strength: null, slipping: 0 },
   topics: [],

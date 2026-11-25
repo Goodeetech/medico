@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/server/auth";
 import { answerReview, finishRound, submitCheckpoint } from "@/server/repos/learning";
+import { bookDelayedCheckIfReady } from "@/server/repos/lesson-gates";
 
 const uuid = z.uuid();
 const ms = z.number().int().min(0).max(3_600_000).optional();
@@ -18,6 +19,8 @@ export async function submitCheckpointAction(input: z.input<typeof checkpointSch
   const user = await getCurrentUser();
   const data = checkpointSchema.parse(input);
   const result = await submitCheckpoint(user.id, data.topicId, data.sectionId, data.answers);
+  // If the explain-back was already passed, finishing the last section books the 24-hour check.
+  if (result.status === "passed") await bookDelayedCheckIfReady(user.id, result.lessonId);
   revalidatePath("/", "layout");
   return result;
 }

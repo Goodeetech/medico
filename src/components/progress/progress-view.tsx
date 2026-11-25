@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Brain, CalendarDays, Check, ChevronDown, Flame, MessageSquareQuote, Stethoscope, Target, Trophy } from "lucide-react";
+import { AlertTriangle, ArrowRight, Brain, CalendarClock, CalendarDays, Check, ChevronDown, Flame, MessageSquareQuote, Stethoscope, Target, Trophy } from "lucide-react";
 import { Badge, Card, EmptyState, SectionTitle } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import type { AcademicLabel } from "@/server/learning/mastery";
@@ -91,6 +91,9 @@ function Tile({ icon, label, value, sub, href, children }: { icon: React.ReactNo
 
 function Attention({ data }: { data: ProgressData }) {
   const rows: { icon: React.ReactNode; title: string; body: string; href: string }[] = [];
+  for (const c of data.dueChecks) {
+    rows.push({ icon: <CalendarClock />, title: `24-hour check: ${c.title}`, body: "5 quick questions. Pass to mark the lesson learned.", href: c.href });
+  }
   if (data.memory.slipping > 0) {
     rows.push({ icon: <AlertTriangle />, title: `${data.memory.slipping} ${data.memory.slipping === 1 ? "card is" : "cards are"} slipping`, body: "Below a 70% chance of recall. A quick round brings them back.", href: "/round" });
   }
@@ -191,10 +194,15 @@ function TopicRow({ t }: { t: TopicProgress }) {
           <span>
             {t.itemsLearned}/{t.itemsAvailable} items
           </span>
-          {t.explainedBack ? (
+          {t.learned ? (
+            <span className="inline-flex items-center gap-1 font-medium text-success">
+              <Check className="size-3" strokeWidth={3} aria-hidden />
+              Learned
+            </span>
+          ) : t.explainedBack ? (
             <span className="inline-flex items-center gap-1 text-success">
               <Check className="size-3" strokeWidth={3} aria-hidden />
-              Explained back
+              Explained back · 24-hour check pending
             </span>
           ) : null}
           {t.slipping ? (

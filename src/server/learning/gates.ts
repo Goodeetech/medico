@@ -143,3 +143,56 @@ export function topologicalOrder(nodes: readonly string[], edges: readonly Edge[
   if (order.length !== nodes.length) throw new Error("Prerequisite graph has a cycle");
   return order;
 }
+
+// ───────────── Gate 2b: the delayed check (24 h after the explain-back) ─────────────
+
+export const DELAYED_CHECK_SIZE = 5;
+/** Pass = at least this share correct, including at least one why/application question. */
+export const DELAYED_CHECK_PASS = 0.8;
+
+export type CheckCandidate = { id: string; tier: 1 | 2 | 3; missedBefore: boolean };
+
+/** Small deterministic PRNG so a draw is stable for a given attempt (refresh shows the same questions). */
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Draw the delayed check: one application (tier 3) question when available, one why (tier 2),
+ * then questions the student got wrong before, then the rest at random. Pure and seeded.
+ */
+export function drawDelayedCheck(pool: CheckCandidate[], seed: number, size = DELAYED_CHECK_SIZE): string[] {
+  const rand = mulberry32(seed);
+  const shuffled = pool
+    .map((c) => ({ c, k: rand() }))
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.c);
+  const picked: CheckCandidate[] = [];
+  const take = (pred: (c: CheckCandidate) => boolean, n = 1) => {
+    for (const c of shuffled) {
+      if (picked.length >= size || n <= 0) break;
+      if (!picked.includes(c) && pred(c)) {
+        picked.push(c);
+        n--;
+      }
+    }
+  };
+  take((c) => c.tier === 3);
+  take((c) => c.tier === 2);
+  take((c) => c.missedBefore, size);
+  take(() => true, size);
+  return picked.map((c) => c.id);
+}
+
+export function delayedCheckPassed(answers: CheckpointAnswer[]): boolean {
+  if (answers.length === 0) return false;
+  const correct = answers.filter((a) => a.correct).length;
+  return correct / answers.length >= DELAYED_CHECK_PASS && answers.some((a) => a.correct && a.tier >= 2);
+}

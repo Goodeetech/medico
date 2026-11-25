@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { AlertTriangle, ArrowRight, BookOpen, Check, ChevronDown, ExternalLink, Flame, Lock, MessageCircleQuestion, Presentation, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, CalendarClock, Check, ChevronDown, ExternalLink, Flame, Lock, MessageCircleQuestion, Presentation, RotateCcw, ShieldCheck, Sparkles, Trophy, X } from "lucide-react";
 import { submitCheckpointAction } from "@/app/(app)/learn/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -135,11 +135,14 @@ export function LessonPlayer({
   doneLinks,
   lessonId,
   teachBack,
+  gate: initialGate,
 }: {
   topic: { id: string; slug: string; title: string; subjectName: string };
   lessonId: string;
   /** "Explain it back" gate: what to explain, and whether it has been passed before. */
   teachBack: { prompt: string; passed: boolean };
+  /** The 24-hour check that turns "explained back" into "learned". */
+  gate: { status: "none" | "pending" | "due" | "learned"; dueAt: Date | null };
   intro: string | null;
   sections: PlayerSection[];
   boss: QuizQuestion[];
@@ -157,6 +160,7 @@ export function LessonPlayer({
   const afterSections = (): Phase => (!teachBackPassed ? "teachback" : boss.length ? "boss" : "done");
   const [phase, setPhase] = useState<Phase>(firstOpen === -1 ? (teachBack.passed ? (boss.length ? "boss" : "done") : "teachback") : "read");
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [gate, setGate] = useState(initialGate);
   const [attempt, setAttempt] = useState(0);
   const [qIndex, setQIndex] = useState(0);
   const [answers, setAnswers] = useState<{ questionId: string; optionId: string; responseMs: number; correct: boolean }[]>([]);
@@ -323,8 +327,9 @@ export function LessonPlayer({
             lessonId={lessonId}
             title={label ?? topic.title}
             prompt={teachBack.prompt}
-            onPassed={(xp) => {
+            onPassed={(xp, checkDueAt) => {
               setTeachBackPassed(true);
+              if (checkDueAt) setGate({ status: "pending", dueAt: new Date(checkDueAt) });
               setSessionXp((x) => x + xp);
               setPhase(boss.length ? "boss" : "done");
               window.scrollTo({ top: 0 });
@@ -344,10 +349,31 @@ export function LessonPlayer({
             <div className="flex size-20 items-center justify-center rounded-full bg-primary-soft text-primary ring-8 ring-primary-soft/40">
               <Trophy className="size-9" aria-hidden />
             </div>
-            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">{teachBackPassed ? `${topic.title}: learned` : `${topic.title}: all parts done`}</h1>
+            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">{gate.status === "learned" ? `${topic.title}: learned` : `${topic.title}: all parts done`}</h1>
             <p className="mt-2 max-w-sm text-[0.9375rem] leading-relaxed text-muted">
               Everything you answered is now in your review queue. It comes back just before you&apos;d forget it.
             </p>
+            {teachBackPassed && gate.status === "due" ? (
+              <Link
+                href={`/check/${lessonId}`}
+                className="mt-5 flex w-full max-w-xs items-center gap-3 rounded-xl border border-primary/25 bg-primary-soft/60 px-4 py-3 text-left"
+              >
+                <CalendarClock className="size-5 shrink-0 text-primary" aria-hidden />
+                <span className="text-sm">
+                  <span className="block font-semibold text-foreground">Your 24-hour check is ready</span>
+                  <span className="text-muted">5 quick questions to mark it learned.</span>
+                </span>
+              </Link>
+            ) : null}
+            {teachBackPassed && gate.status === "pending" && gate.dueAt ? (
+              <p className="mt-5 flex w-full max-w-xs items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-left text-sm text-muted">
+                <CalendarClock className="size-5 shrink-0 text-primary" aria-hidden />
+                <span>
+                  <span className="block font-semibold text-foreground">24-hour check booked</span>
+                  Opens {new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "numeric", minute: "2-digit" }).format(gate.dueAt)}. If it still sticks then, it counts as learned.
+                </span>
+              </p>
+            ) : null}
             {!teachBackPassed ? (
               <button
                 type="button"

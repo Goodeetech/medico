@@ -16,6 +16,7 @@ export type LessonInput = { slug: string; title: string; subjectSlug: string; su
 
 export type PlanItem =
   | { kind: "review"; title: string; minutes: number; href: string; count: number }
+  | { kind: "check"; title: string; minutes: number; href: string }
   | { kind: "lesson"; title: string; minutes: number; href: string; parts: number; subjectName: string; reason: string };
 
 /** How much a subject matters right now (§3.7 posting_w). */
@@ -46,15 +47,27 @@ function reasonFor(l: LessonInput, weight: number, boost: number): string {
   return "Keep it fresh";
 }
 
+export const MINUTES_PER_CHECK = 3;
+export const MAX_CHECKS_PER_DAY = 3;
+
 export function buildDailyPlan(input: {
   minutes: number;
   dueCount: number;
   lessons: LessonInput[];
   postings: PostingWeightInput[];
   exams: ExamInput[];
+  /** 24-hour checks that are due (each takes about 3 minutes and turns a lesson into "learned"). */
+  checks?: { title: string; href: string }[];
 }): { items: PlanItem[]; plannedMinutes: number } {
   const items: PlanItem[] = [];
   let left = Math.max(5, input.minutes);
+
+  // 0. Due 24-hour checks come first: short, and they decide whether a lesson has stuck.
+  for (const c of (input.checks ?? []).slice(0, MAX_CHECKS_PER_DAY)) {
+    items.push({ kind: "check", title: `24-hour check: ${c.title}`, minutes: MINUTES_PER_CHECK, href: c.href });
+    left -= MINUTES_PER_CHECK;
+  }
+  left = Math.max(left, MINUTES_PER_PART);
 
   // 1. Reviews first, capped so new learning still happens.
   if (input.dueCount > 0) {

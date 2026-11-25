@@ -80,3 +80,14 @@ describe("daily plan", () => {
     expect(buildDailyPlan({ minutes: 30, dueCount: 0, lessons: [], postings, exams: [] }).items).toEqual([]);
   });
 });
+
+describe("buildDailyPlan: 24-hour checks", () => {
+  it("puts due checks first and caps them", () => {
+    const checks = Array.from({ length: 5 }, (_, i) => ({ title: `T${i}`, href: `/check/${i}` }));
+    const plan = buildDailyPlan({ minutes: 30, dueCount: 10, lessons: [lesson("hf", "medicine")], postings, exams: [], checks });
+    expect(plan.items.slice(0, 3).every((i) => i.kind === "check")).toBe(true);
+    expect(plan.items.filter((i) => i.kind === "check")).toHaveLength(3);
+    expect(plan.items[3].kind).toBe("review");
+  });
+});
+

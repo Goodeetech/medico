@@ -6,6 +6,7 @@ import { MODELS } from "@/server/ai/models";
 import { db } from "@/server/db/client";
 import { lessonSections, lessons, teachBacks, topicProgress, topics, xpTransactions } from "@/server/db/schema";
 import { TEACH_BACK_PASS } from "@/server/learning/gates";
+import { bookDelayedCheckIfReady } from "@/server/repos/lesson-gates";
 
 /** Below this the explanation can't show understanding, so it isn't sent to the model (costs nothing). */
 export const TEACH_BACK_MIN_WORDS = 30;
@@ -67,7 +68,7 @@ export async function latestTeachBack(userId: string, lessonId: string) {
   return last ?? null;
 }
 
-export type TeachBackResult = { passed: boolean; score: number; covered: string[]; missed: string[]; misconceptions: string[]; fix: string; xp: number };
+export type TeachBackResult = { passed: boolean; score: number; covered: string[]; missed: string[]; misconceptions: string[]; fix: string; xp: number; checkDueAt: Date | null };
 
 export async function submitTeachBack(userId: string, lessonId: string, title: string, answer: string): Promise<TeachBackResult | { tooShort: true }> {
   if (answer.trim().split(/\s+/).length < TEACH_BACK_MIN_WORDS) return { tooShort: true };
@@ -122,5 +123,6 @@ export async function submitTeachBack(userId: string, lessonId: string, title: s
     if (xp) await tx.insert(xpTransactions).values({ userId, amount: xp, reason: "teach_back_passed", refType: "teach_back", refId: row.id });
   });
 
-  return { passed, score: out.score, ...feedback, xp };
+  const gate = passed ? await bookDelayedCheckIfReady(userId, lessonId) : null;
+  return { passed, score: out.score, ...feedback, xp, checkDueAt: gate?.dueAt ?? null };
 }

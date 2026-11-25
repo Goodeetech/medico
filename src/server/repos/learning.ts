@@ -31,7 +31,7 @@ import { gradeForAnswer, type Confidence } from "@/server/learning/rating";
 export type PlayerOption = { id: string; label: string; text: string; isCorrect: boolean; rationale: string | null };
 export type PlayerQuestion = { id: string; tier: 1 | 2 | 3; stem: string; explanation: string; options: PlayerOption[] };
 
-async function loadQuestions(ids: string[]): Promise<Map<string, PlayerQuestion>> {
+export async function loadQuestions(ids: string[]): Promise<Map<string, PlayerQuestion>> {
   if (ids.length === 0) return new Map();
   const [qs, opts] = await Promise.all([
     db.select({ id: questions.id, tier: questions.tier, stem: questions.stem, explanation: questions.explanation }).from(questions).where(inArray(questions.id, ids)),
@@ -139,7 +139,7 @@ export async function listPlayableTopicIds(): Promise<Set<string>> {
 export type SubmittedAnswer = { questionId: string; optionId: string; responseMs?: number; confidence?: Confidence };
 
 /** Re-grade on the server (never trust the client's verdict) and return correctness per answer. */
-async function grade(answers: SubmittedAnswer[]) {
+export async function grade(answers: SubmittedAnswer[]) {
   const ids = answers.map((a) => a.questionId);
   const qMap = await loadQuestions(ids);
   return answers.map((a) => {
@@ -306,7 +306,7 @@ export async function submitCheckpoint(userId: string, topicId: string, sectionI
     now,
   );
 
-  return { passed, status: next.status, attempts: next.attempts, xp, results: graded.map((g) => ({ questionId: g.questionId, correct: g.topicCorrect })) };
+  return { lessonId: owner.lessonId, passed, status: next.status, attempts: next.attempts, xp, results: graded.map((g) => ({ questionId: g.questionId, correct: g.topicCorrect })) };
 }
 
 // ───────────────────────────── Review queue ─────────────────────────────

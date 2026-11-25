@@ -349,7 +349,7 @@ export const questionType = pgEnum("question_type", ["mcq", "saq", "cloze", "mec
 export const reviewItemType = pgEnum("review_item_type", ["flashcard", "question"]);
 export const sectionStatus = pgEnum("section_status", ["locked", "open", "passed", "stuck"]);
 export const topicStatus = pgEnum("topic_status", ["locked", "available", "in_progress", "learned_pending", "learned"]);
-export const attemptContext = pgEnum("attempt_context", ["checkpoint", "review", "rapid_round", "boss", "practice"]);
+export const attemptContext = pgEnum("attempt_context", ["checkpoint", "review", "rapid_round", "boss", "practice", "delayed_check"]);
 
 // ── Content (catalogue when owner_id is null) ──
 
@@ -1000,4 +1000,27 @@ export const teachBacks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("teach_backs_user_lesson_idx").on(t.userId, t.lessonId), userOwnedPolicy("teach_backs")],
+).enableRLS();
+
+/**
+ * Lesson exit gate (§3.9 gate 2), per student per lesson (catalogue or their own slides):
+ * all sections passed + explain-back passed → "learned, pending" with a check booked 24 h later;
+ * passing that delayed check → learned.
+ */
+export const lessonGates = pgTable(
+  "lesson_gates",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    pendingSince: timestamp("pending_since", { withTimezone: true }).notNull().defaultNow(),
+    checkDueAt: timestamp("check_due_at", { withTimezone: true }).notNull(),
+    checkAttempts: smallint("check_attempts").notNull().default(0),
+    learnedAt: timestamp("learned_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.lessonId] }), index("lesson_gates_user_due_idx").on(t.userId, t.checkDueAt), userOwnedPolicy("lesson_gates")],
 ).enableRLS();

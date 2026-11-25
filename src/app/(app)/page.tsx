@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
 import { ExamCard, PostingsCard, ProgressCard, QuickStats, SetupCard, YesterdayCard } from "@/components/views/home-view";
 import { buildDailyPlan, type PlanItem } from "@/server/learning/planner";
+import { listDueChecks } from "@/server/repos/lesson-gates";
 import { currentPostings, nextExam, postingProgress, setupChecklist } from "@/server/learning/setup-status";
 import { listExams, listPostingsForUser } from "@/server/repos/profile";
 import { cn } from "@/lib/utils";
@@ -115,9 +116,11 @@ async function Home() {
     : null;
   // 7. Today's plan (pure planner: reviews first, then lesson parts by priority).
   const slugBySubjectName = new Map(postings.map((p) => [p.subjectName, p.subjectSlug]));
+  const dueChecks = await listDueChecks(user.id, now);
   const plan = buildDailyPlan({
     minutes: profile?.minutes ?? 30,
     dueCount,
+    checks: dueChecks,
     lessons: lessonRows.map((l) => ({ slug: l.slug, title: l.title, subjectSlug: l.subjectSlug, subjectName: l.subject, total: l.total, passed: l.passed })),
     postings: postings.map((p) => ({ subjectSlug: p.subjectSlug, isMajor: p.isMajor, status: p.status })),
     exams: exams.map((e) => ({ subjectSlug: e.subjectName ? (slugBySubjectName.get(e.subjectName) ?? null) : null, daysLeft: Math.round((new Date(`${e.examDate}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) / 86_400_000) })),
@@ -268,7 +271,11 @@ function TodayPlan({ items, planned, goal }: { items: PlanItem[]; planned: numbe
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{item.title}</p>
                 <p className="truncate text-xs text-muted">
-                  {item.kind === "review" ? "Lock in what you've learned before it fades" : `${item.subjectName} · ${item.reason}`}
+                  {item.kind === "review"
+                    ? "Lock in what you've learned before it fades"
+                    : item.kind === "check"
+                      ? "Does it still stick a day later? Pass to mark it learned"
+                      : `${item.subjectName} · ${item.reason}`}
                 </p>
               </div>
               <span className="shrink-0 text-xs font-medium tabular-nums text-muted">{item.minutes} min</span>

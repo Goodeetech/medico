@@ -9,7 +9,7 @@ import { RichText } from "./rich-text";
 
 const MIN_WORDS = 30;
 
-type Result = { passed: boolean; score: number; covered: string[]; missed: string[]; misconceptions: string[]; fix: string; xp: number };
+type Result = { passed: boolean; score: number; covered: string[]; missed: string[]; misconceptions: string[]; fix: string; xp: number; checkDueAt: Date | null };
 
 /** "Explain it back": the lesson only counts as learned once the student can teach it. */
 export function TeachBack({
@@ -23,7 +23,7 @@ export function TeachBack({
   lessonId: string;
   title: string;
   prompt: string;
-  onPassed: (xp: number) => void;
+  onPassed: (xp: number, checkDueAt: Date | null) => void;
   onLater: () => void;
   onAskTutor?: () => void;
 }) {
@@ -72,7 +72,7 @@ export function TeachBack({
         </div>
         <div className="flex flex-col gap-2.5">
           {result.passed ? (
-            <Button size="lg" onClick={() => onPassed(result.xp)}>
+            <Button size="lg" onClick={() => onPassed(result.xp, result.checkDueAt)}>
               Continue
               <ArrowRight aria-hidden />
             </Button>

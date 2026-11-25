@@ -99,6 +99,7 @@ function samplePlayer(slug: string) {
     <LessonPlayer
       topic={{ id: "preview", slug, title: "Heart failure", subjectName: "Medicine" }}
       lessonId="preview"
+      gate={{ status: "none", dueAt: null }}
       teachBack={{ prompt: "Explain heart failure in your own words.", passed: false }}
       intro={l.intro}
       sections={l.sections.map((s, i) => ({
