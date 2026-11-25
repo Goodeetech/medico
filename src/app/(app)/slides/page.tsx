@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/server/auth";
 import { listDeckSubjects, listDecks } from "@/server/repos/slides";
 
 export const metadata: Metadata = { title: "Your slides" };
+/** Saving a deck writes lesson 1 in the background (about a minute). */
+export const maxDuration = 300;
 
 export default function SlidesPage() {
   return (

@@ -201,3 +201,20 @@ export async function generateDeckPart(userId: string, deckId: string, partNo: n
     throw err;
   }
 }
+
+/**
+ * Write a lesson ahead of time, in the background, so it is ready when the student opens it.
+ * Only touches a part that is still "pending" (never retries a failed one by itself) and never throws.
+ */
+export async function prewriteDeckPart(userId: string, deckId: string, partNo: number): Promise<void> {
+  try {
+    const [part] = await db
+      .select({ status: deckParts.status })
+      .from(deckParts)
+      .where(and(eq(deckParts.deckId, deckId), eq(deckParts.partNo, partNo), eq(deckParts.userId, userId)));
+    if (part?.status !== "pending") return;
+    await generateDeckPart(userId, deckId, partNo);
+  } catch (err) {
+    console.error("background lesson writing failed", { deckId, partNo }, err);
+  }
+}

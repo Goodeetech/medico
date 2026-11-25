@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { LessonPlayer } from "@/components/learning/lesson-player";
 import { getCurrentUser } from "@/server/auth";
 import { lessonGateState } from "@/server/repos/lesson-gates";
 import { getDeckPartPlayer } from "@/server/repos/slides";
+import { prewriteDeckPart } from "@/server/slides/generator";
 import { latestTeachBack, teachBackPrompt } from "@/server/tutor/teach-back";
 
 export const metadata: Metadata = { title: "Read with me" };
+/** The next lesson is written in the background while this one is studied. */
+export const maxDuration = 300;
 
 export default function DeckPartPage({ params }: PageProps<"/deck/[id]/[part]">) {
   return (
@@ -31,6 +35,7 @@ async function Part({ params }: { params: PageProps<"/deck/[id]/[part]">["params
   const data = await getDeckPartPlayer(user.id, id, partNo);
   if (!data) notFound();
   const next = partNo < data.deck.parts ? partNo + 1 : null;
+  if (next) after(() => prewriteDeckPart(user.id, id, next));
   const [tb, gate] = await Promise.all([latestTeachBack(user.id, data.lessonId), lessonGateState(user.id, data.lessonId)]);
   return (
     <LessonPlayer

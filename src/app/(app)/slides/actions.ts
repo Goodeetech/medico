@@ -1,8 +1,10 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/server/auth";
 import { createDeck, DECK_LIMITS } from "@/server/repos/slides";
+import { prewriteDeckPart } from "@/server/slides/generator";
 
 const schema = z.object({
   title: z.string().trim().min(1).max(120),
@@ -17,7 +19,10 @@ export async function createDeckAction(input: z.input<typeof schema>): Promise<{
   if (!parsed.success) return { error: "That file couldn't be saved. Try a smaller deck (up to 250 slides)." };
   if (parsed.data.slides.join("").length > DECK_LIMITS.maxTotalChars) return { error: "This deck has too much text to save at once. Split it into two files." };
   try {
-    return { id: await createDeck(user.id, parsed.data) };
+    const id = await createDeck(user.id, parsed.data);
+    // Start writing lesson 1 now, while the student is still on the deck page.
+    after(() => prewriteDeckPart(user.id, id, 1));
+    return { id };
   } catch (err) {
     if (err instanceof Error && err.message === "No readable text")
       return { error: "No text could be read from this file. If the slides are scanned images, export them from PowerPoint as PDF instead." };
