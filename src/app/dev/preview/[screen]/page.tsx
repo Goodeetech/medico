@@ -8,8 +8,10 @@ import { BackLink, LearnHeader, SubjectView, SubjectsView, TopicView } from "@/c
 import { ClinicalView, LibraryView, OsceView, ProgressView, ReviewView, TutorView } from "@/components/views/module-views";
 import { AppearanceSection, SettingsView } from "@/components/views/settings-view";
 import { LessonPlayer } from "@/components/learning/lesson-player";
+import { ProgressView as ProgressScreen } from "@/components/progress/progress-view";
 import { SAMPLE_LESSONS } from "@/server/content/sample-lessons";
 import * as fx from "../fixtures";
+import * as pfx from "../progress-fixtures";
 
 /**
  * DEV-ONLY design preview: renders every app screen inside the real shell with fixture data,
@@ -52,6 +54,24 @@ const SCREENS: Record<string, { path: string; render: () => React.ReactNode }> =
   osce: { path: "/osce", render: () => <OsceView /> },
   tutor: { path: "/tutor", render: () => <TutorView /> },
   progress: { path: "/progress", render: () => <ProgressView /> },
+  "progress-data": {
+    path: "/progress",
+    render: () => (
+      <>
+        <PageHeader eyebrow="Insights" title="Progress" subtitle="What you know and what you can do, tracked separately and only from real evidence." />
+        <ProgressScreen data={pfx.progress} />
+      </>
+    ),
+  },
+  "progress-empty": {
+    path: "/progress",
+    render: () => (
+      <>
+        <PageHeader eyebrow="Insights" title="Progress" subtitle="What you know and what you can do, tracked separately and only from real evidence." />
+        <ProgressScreen data={pfx.progressEmpty} />
+      </>
+    ),
+  },
   library: { path: "/library", render: () => <LibraryView /> },
   settings: {
     path: "/settings",
