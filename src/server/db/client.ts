@@ -16,10 +16,21 @@ export function isDatabaseConfigured(): boolean {
 function createDb(): Db {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. See README → Setup.");
-  // Supabase's transaction pooler does not support prepared statements.
-  // Serverless-friendly: fail fast instead of hanging (connect_timeout), drop idle sockets the pooler may
+  // Supabase's transaction pooler (Supavisor, port 6543) does not support prepared statements, and it
+  // HANGS on pipelined queries: the answers never arrive and the half-finished sessions block the pool
+  // until statement_timeout (see the postgres.js README, "Connection poolers"). max_pipeline: 1 sends
+  // one query per connection at a time; query_timeout makes anything that still stalls fail instead of
+  // hanging the page. Serverless-friendly: fail fast (connect_timeout), drop idle sockets the pooler may
   // have closed (idle_timeout), and recycle long-lived ones (max_lifetime). Values in seconds.
-  const client = postgres(url, { prepare: false, max: 5, connect_timeout: 10, idle_timeout: 20, max_lifetime: 60 * 10 });
+  const client = postgres(url, {
+    prepare: false,
+    max: 5,
+    max_pipeline: 1,
+    query_timeout: 20,
+    connect_timeout: 10,
+    idle_timeout: 20,
+    max_lifetime: 60 * 10,
+  });
   return drizzle({ client, schema });
 }
 

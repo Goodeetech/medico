@@ -210,6 +210,7 @@ export function LessonPlayer({
         setSessionXp((x) => x + res.xp);
         setResult({ passed: res.status === "passed", status: res.status, xp: res.xp, correct: res.results.filter((r) => r.correct).length, total: res.results.length, misses });
         setSections((ss) => ss.map((s, i) => (i === index ? { ...s, status: res.status as PlayerSection["status"], attempts: res.attempts } : s)));
+        if (res.gate && res.gate.status !== "none") setGate({ status: res.gate.status, dueAt: res.gate.dueAt ? new Date(res.gate.dueAt) : null });
         setPhase("result");
       } catch {
         setError("Couldn't save your answers. Check your connection and try again.");

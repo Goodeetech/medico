@@ -20,9 +20,9 @@ export async function submitCheckpointAction(input: z.input<typeof checkpointSch
   const data = checkpointSchema.parse(input);
   const result = await submitCheckpoint(user.id, data.topicId, data.sectionId, data.answers);
   // If the explain-back was already passed, finishing the last section books the 24-hour check.
-  if (result.status === "passed") await bookDelayedCheckIfReady(user.id, result.lessonId);
+  const gate = result.status === "passed" ? await bookDelayedCheckIfReady(user.id, result.lessonId) : null;
   revalidatePath("/", "layout");
-  return result;
+  return { ...result, gate };
 }
 
 const reviewSchema = z.discriminatedUnion("kind", [
