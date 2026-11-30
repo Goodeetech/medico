@@ -9,6 +9,8 @@ import { buildDailyPlan, type PlanItem } from "@/server/learning/planner";
 import { listDueChecks } from "@/server/repos/lesson-gates";
 import { currentPostings, nextExam, postingProgress, setupChecklist } from "@/server/learning/setup-status";
 import { listExams, listPostingsForUser } from "@/server/repos/profile";
+import { getWeeklyExamStatus } from "@/server/repos/weekly-exam";
+import { WeeklyExamCard } from "@/components/exam/weekly-exam-card";
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -117,6 +119,7 @@ async function Home() {
   // 7. Today's plan (pure planner: reviews first, then lesson parts by priority).
   const slugBySubjectName = new Map(postings.map((p) => [p.subjectName, p.subjectSlug]));
   const dueChecks = await listDueChecks(user.id, now);
+  const weeklyExam = await getWeeklyExamStatus(user.id);
   const plan = buildDailyPlan({
     minutes: profile?.minutes ?? 30,
     dueCount,
@@ -182,6 +185,8 @@ async function Home() {
       </section>
 
       <TodayPlan items={plan.items} planned={plan.plannedMinutes} goal={profile?.minutes ?? 30} />
+
+      {weeklyExam.state === "available" || weeklyExam.state === "in_progress" ? <WeeklyExamCard status={weeklyExam} compact /> : null}
 
       {/* Next exam + current posting: compact tiles on phones, full cards from sm up. */}
       <div className="sm:hidden">

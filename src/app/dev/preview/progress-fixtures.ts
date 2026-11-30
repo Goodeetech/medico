@@ -11,6 +11,10 @@ const activityDays = Array.from({ length: 70 }, (_, i) => {
 
 export const progress: ProgressData = {
   dueChecks: [{ lessonId: "x", title: "Screening", href: "/check/x" }],
+  exams: [
+    { id: "e2", weekStart: "2026-11-23", score: 0.75, correct: 15, total: 20 },
+    { id: "e1", weekStart: "2026-11-16", score: 0.6, correct: 12, total: 20 },
+  ],
   stats: { totalXp: 2140, level: levelFor(2140), streak: 12, freezes: 1, todayDone: true, dueCount: 23 },
   memory: { cards: 186, strength: 0.84, slipping: 14 },
   topics: [
@@ -60,6 +64,7 @@ export const progress: ProgressData = {
 export const progressEmpty: ProgressData = {
   ...progress,
   dueChecks: [],
+  exams: [],
   stats: { totalXp: 0, level: levelFor(0), streak: 0, freezes: 0, todayDone: false, dueCount: 0 },
   memory: { cards: 0, strength: null, slipping: 0 },
   topics: [],

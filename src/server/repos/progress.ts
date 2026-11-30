@@ -27,6 +27,7 @@ import { activityGrid, calibration, calibrationNote, domainSkills } from "@/serv
 import { getStation } from "@/server/osce/stations";
 import { getLearnerStats } from "./learning";
 import { learnedLessonIds, listDueChecks } from "./lesson-gates";
+import { listExamHistory } from "./weekly-exam";
 
 const DAY = 86_400_000;
 /** Mastery is predicted recall a week ahead (§3.5), so a topic crammed today doesn't look mastered. */
@@ -62,7 +63,7 @@ export async function getProgress(userId: string) {
   ]);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: profile?.tz ?? "Africa/Lagos" }).format(now);
 
-  const [memory, lessonRows, encounterRows, osceRows, calibrationRows, dayRows, dueChecks, learnedIds] = await Promise.all([
+  const [memory, lessonRows, encounterRows, osceRows, calibrationRows, dayRows, dueChecks, learnedIds, exams] = await Promise.all([
     // Every card in spaced repetition, with its topic.
     db
       .select({
@@ -122,6 +123,7 @@ export async function getProgress(userId: string) {
       .where(and(eq(streakDays.userId, userId), sql`${streakDays.day} >= (${today}::date - 90)`)),
     listDueChecks(userId, now),
     learnedLessonIds(userId),
+    listExamHistory(userId),
   ]);
 
   // ── Memory: recall now and a week ahead, per card ──
@@ -215,6 +217,7 @@ export async function getProgress(userId: string) {
   return {
     stats,
     dueChecks,
+    exams: exams.map((e) => ({ id: e.id, weekStart: e.weekStart, score: e.score ?? 0, correct: e.correct ?? 0, total: e.total ?? 0 })),
     memory: { cards: cards.length, strength: memoryStrength, slipping: cards.filter((c) => c.now < SLIPPING).length },
     topics: topicsOut,
     clinical: {

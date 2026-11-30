@@ -19,7 +19,7 @@ const LABEL: Record<AcademicLabel, { text: string; tone: "neutral" | "primary" |
 
 export function ProgressView({ data }: { data: ProgressData }) {
   const { stats, memory, topics, clinical, osce } = data;
-  const hasEvidence = memory.cards > 0 || topics.length > 0 || clinical.cases > 0 || osce.attempts > 0;
+  const hasEvidence = memory.cards > 0 || topics.length > 0 || clinical.cases > 0 || osce.attempts > 0 || data.exams.length > 0;
   if (!hasEvidence) {
     return (
       <EmptyState
@@ -40,6 +40,7 @@ export function ProgressView({ data }: { data: ProgressData }) {
       <Kpis data={data} />
       <Attention data={data} />
       {topics.length ? <Topics topics={topics} /> : null}
+      {data.exams.length ? <Exams exams={data.exams} /> : null}
       {clinical.cases ? <Clinical clinical={clinical} /> : null}
       {osce.attempts ? <Osce osce={osce} /> : null}
       {data.calibration ? <CalibrationCard calibration={data.calibration} /> : null}
@@ -214,6 +215,33 @@ function TopicRow({ t }: { t: TopicProgress }) {
         </p>
       </Link>
     </li>
+  );
+}
+
+/* ───────────── Weekly exams ───────────── */
+
+const WEEK_FMT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function Exams({ exams }: { exams: ProgressData["exams"] }) {
+  return (
+    <section>
+      <SectionTitle title="Weekly exams" description="Mixed papers under exam conditions, newest first." />
+      <Card className="p-0">
+        <ul className="divide-y divide-border">
+          {exams.map((e) => (
+            <li key={e.id}>
+              <Link href={`/exam/${e.id}/result`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2/60">
+                <span className="min-w-0 flex-1 text-sm">Week of {WEEK_FMT.format(new Date(`${e.weekStart}T00:00:00Z`))}</span>
+                <span className="text-xs tabular-nums text-muted">
+                  {e.correct}/{e.total}
+                </span>
+                <ScoreChip value={e.score} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
   );
 }
 

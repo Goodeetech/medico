@@ -12,6 +12,10 @@ import { ProgressView as ProgressScreen } from "@/components/progress/progress-v
 import { SAMPLE_LESSONS } from "@/server/content/sample-lessons";
 import * as fx from "../fixtures";
 import * as pfx from "../progress-fixtures";
+import * as efx from "../exam-fixtures";
+import { ExamPlayer } from "@/components/exam/exam-player";
+import { ExamResultView } from "@/components/exam/exam-result-view";
+import { WeeklyExamCard } from "@/components/exam/weekly-exam-card";
 
 /**
  * DEV-ONLY design preview: renders every app screen inside the real shell with fixture data,
@@ -54,6 +58,16 @@ const SCREENS: Record<string, { path: string; render: () => React.ReactNode }> =
   osce: { path: "/osce", render: () => <OsceView /> },
   tutor: { path: "/tutor", render: () => <TutorView /> },
   progress: { path: "/progress", render: () => <ProgressView /> },
+  "exam-cards": {
+    path: "/review",
+    render: () => (
+      <div className="space-y-3">
+        {efx.cardStates.map((st) => (
+          <WeeklyExamCard key={st.state} status={st} />
+        ))}
+      </div>
+    ),
+  },
   "progress-data": {
     path: "/progress",
     render: () => (
@@ -120,6 +134,8 @@ function samplePlayer(slug: string) {
 
 const FOCUS_SCREENS: Record<string, () => React.ReactNode> = {
   study: () => samplePlayer("heart-failure"),
+  exam: () => <ExamPlayer examId="00000000-0000-0000-0000-000000000000" secondsLeft={1140} questions={efx.paper} saved={{ [efx.paper[0].id]: efx.paper[0].options[1].id, [efx.paper[1].id]: efx.paper[1].options[0].id }} />,
+  "exam-result": () => <ExamResultView r={efx.result} />,
 };
 
 export function generateStaticParams() {

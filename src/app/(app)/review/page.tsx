@@ -6,7 +6,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, IconTile, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/auth";
+import { WeeklyExamCard } from "@/components/exam/weekly-exam-card";
 import { countDue, getLearnerStats } from "@/server/repos/learning";
+import { getWeeklyExamStatus } from "@/server/repos/weekly-exam";
 
 export const metadata: Metadata = { title: "Review" };
 
@@ -23,7 +25,7 @@ export default function ReviewPage() {
 
 async function ReviewContent() {
   const user = await getCurrentUser();
-  const [due, stats] = await Promise.all([countDue(user.id), getLearnerStats(user.id)]);
+  const [due, stats, exam] = await Promise.all([countDue(user.id), getLearnerStats(user.id), getWeeklyExamStatus(user.id)]);
 
   return (
     <div className="animate-fade-up space-y-4">
@@ -67,6 +69,7 @@ async function ReviewContent() {
           </div>
         </Card>
       )}
+      <WeeklyExamCard status={exam} />
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <p className="text-2xl font-semibold tabular-nums">{stats.streak}</p>

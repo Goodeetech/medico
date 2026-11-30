@@ -349,7 +349,7 @@ export const questionType = pgEnum("question_type", ["mcq", "saq", "cloze", "mec
 export const reviewItemType = pgEnum("review_item_type", ["flashcard", "question"]);
 export const sectionStatus = pgEnum("section_status", ["locked", "open", "passed", "stuck"]);
 export const topicStatus = pgEnum("topic_status", ["locked", "available", "in_progress", "learned_pending", "learned"]);
-export const attemptContext = pgEnum("attempt_context", ["checkpoint", "review", "rapid_round", "boss", "practice", "delayed_check"]);
+export const attemptContext = pgEnum("attempt_context", ["checkpoint", "review", "rapid_round", "boss", "practice", "delayed_check", "weekly_exam"]);
 
 // ── Content (catalogue when owner_id is null) ──
 
@@ -1023,4 +1023,49 @@ export const lessonGates = pgTable(
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.userId, t.lessonId] }), index("lesson_gates_user_due_idx").on(t.userId, t.checkDueAt), userOwnedPolicy("lesson_gates")],
+).enableRLS();
+
+/**
+ * Weekly mixed exam: one paper per student per week (week starts Monday in the student's time
+ * zone). The questions are fixed when the paper starts; answers are saved as they are given.
+ */
+export const weeklyExams = pgTable(
+  "weekly_exams",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    weekStart: date("week_start").notNull(),
+    questionIds: uuid("question_ids").array().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    correct: smallint("correct"),
+    total: smallint("total"),
+    score: real("score"),
+    /** Per topic: [{ topic, correct, total }] */
+    breakdown: jsonb("breakdown").$type<{ topic: string; correct: number; total: number }[]>(),
+  },
+  (t) => [uniqueIndex("weekly_exams_user_week_uq").on(t.userId, t.weekStart), userOwnedPolicy("weekly_exams")],
+).enableRLS();
+
+export const weeklyExamAnswers = pgTable(
+  "weekly_exam_answers",
+  {
+    examId: uuid("exam_id")
+      .notNull()
+      .references(() => weeklyExams.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id, { onDelete: "cascade" }),
+    optionId: uuid("option_id")
+      .notNull()
+      .references(() => questionOptions.id, { onDelete: "cascade" }),
+    answeredAt: timestamp("answered_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.examId, t.questionId] }), userOwnedPolicy("weekly_exam_answers")],
 ).enableRLS();
