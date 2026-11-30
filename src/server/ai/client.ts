@@ -31,7 +31,9 @@ export async function assertBudget(userId: string): Promise<void> {
   if (used >= limit) throw new AiBudgetError(used, limit);
 }
 
-type Message = { role: "system" | "user" | "assistant"; content: string };
+/** Text, or (for vision) text and image parts; images as data URLs. */
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail?: "low" | "high" | "auto" } };
+type Message = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
 /**
  * Call a model and parse its output against `schema` (zod) after the provider enforced the

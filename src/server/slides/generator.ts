@@ -78,6 +78,7 @@ How to teach each group of slides (a "section" covers 1–5 consecutive slides a
 - Expand terse bullet points into clear explanations. Keep the slide's own terms, lists and classifications so the student recognises them in the exam.
 - Numbers (schedules, doses, rates, targets, formulas): you MAY repeat numbers that appear on the slides, and say they are from the slides. NEVER add a number that is not on the slides. Where a calculation is on the slides, work through it step by step.
 - Add Nigerian context only where the slides imply it or it is standard knowledge; never invent statistics, years or citations.
+- Lines starting with "[Figure]" describe a diagram, table, chart or picture on that slide (read from the image). Teach them exactly like the slide's text; numbers in them count as slide numbers.
 - If a slide has no teachable content (title page, "thank you", references, outline), fold it into a neighbouring section; every slide in the range must belong to exactly one section, in order, with no gaps or overlaps.
 - Section body: 120–280 words. Formatting allowed: paragraphs, **bold** key terms, "- " bullets, "1. " numbered lists, "### " sub-headings. No tables, links or HTML.
 

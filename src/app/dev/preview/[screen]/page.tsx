@@ -13,6 +13,8 @@ import { SAMPLE_LESSONS } from "@/server/content/sample-lessons";
 import * as fx from "../fixtures";
 import * as pfx from "../progress-fixtures";
 import * as efx from "../exam-fixtures";
+import { FigureProbe } from "../figure-probe";
+import { SlideUploader } from "@/components/slides/slide-uploader";
 import { ExamPlayer } from "@/components/exam/exam-player";
 import { ExamResultView } from "@/components/exam/exam-result-view";
 import { WeeklyExamCard } from "@/components/exam/weekly-exam-card";
@@ -58,6 +60,15 @@ const SCREENS: Record<string, { path: string; render: () => React.ReactNode }> =
   osce: { path: "/osce", render: () => <OsceView /> },
   tutor: { path: "/tutor", render: () => <TutorView /> },
   progress: { path: "/progress", render: () => <ProgressView /> },
+  "slides-upload": {
+    path: "/learn",
+    render: () => (
+      <>
+        <PageHeader eyebrow="Read with me" title="Your slides" subtitle="Add a lecture deck and MEDICO turns it into short lessons." />
+        <SlideUploader subjects={[{ slug: "community-medicine", name: "Community Medicine" }, { slug: "medicine", name: "Medicine" }]} defaultSlug="community-medicine" />
+      </>
+    ),
+  },
   "exam-cards": {
     path: "/review",
     render: () => (
@@ -136,6 +147,7 @@ const FOCUS_SCREENS: Record<string, () => React.ReactNode> = {
   study: () => samplePlayer("heart-failure"),
   exam: () => <ExamPlayer examId="00000000-0000-0000-0000-000000000000" secondsLeft={1140} questions={efx.paper} saved={{ [efx.paper[0].id]: efx.paper[0].options[1].id, [efx.paper[1].id]: efx.paper[1].options[0].id }} />,
   "exam-result": () => <ExamResultView r={efx.result} />,
+  "figure-probe": () => <FigureProbe />,
 };
 
 export function generateStaticParams() {
