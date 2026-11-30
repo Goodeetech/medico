@@ -20,8 +20,9 @@ export async function createDeckAction(input: z.input<typeof schema>): Promise<{
   if (parsed.data.slides.join("").length > DECK_LIMITS.maxTotalChars) return { error: "This deck has too much text to save at once. Split it into two files." };
   try {
     const id = await createDeck(user.id, parsed.data);
-    // Start writing lesson 1 now, while the student is still on the deck page.
-    after(() => prewriteDeckPart(user.id, id, 1));
+    // Start writing lesson 1 now, while the student is still on the deck page. They are likely to open
+    // it within a minute, so use the fast (parallel) writer.
+    after(() => prewriteDeckPart(user.id, id, 1, { fast: true }));
     return { id };
   } catch (err) {
     if (err instanceof Error && err.message === "No readable text")

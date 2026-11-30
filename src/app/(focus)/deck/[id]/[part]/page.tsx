@@ -35,7 +35,8 @@ async function Part({ params }: { params: PageProps<"/deck/[id]/[part]">["params
   const data = await getDeckPartPlayer(user.id, id, partNo);
   if (!data) notFound();
   const next = partNo < data.deck.parts ? partNo + 1 : null;
-  if (next) after(() => prewriteDeckPart(user.id, id, next));
+  // Nobody waits for this one (they're studying lesson N), so the cheaper single-call writer is used.
+  if (next) after(() => prewriteDeckPart(user.id, id, next, { fast: false }));
   const [tb, gate] = await Promise.all([latestTeachBack(user.id, data.lessonId), lessonGateState(user.id, data.lessonId)]);
   return (
     <LessonPlayer

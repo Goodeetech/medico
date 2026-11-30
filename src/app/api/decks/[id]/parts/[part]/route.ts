@@ -15,7 +15,8 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/decks/[id]
   const parsed = params.safeParse(await ctx.params);
   if (!parsed.success) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   try {
-    return NextResponse.json(await generateDeckPart(user.id, parsed.data.id, parsed.data.part));
+    // The student tapped and is waiting: fast (parallel) writer.
+    return NextResponse.json(await generateDeckPart(user.id, parsed.data.id, parsed.data.part, { fast: true }));
   } catch (err) {
     if (err instanceof AiBudgetError) return NextResponse.json({ error: err.message }, { status: 402 });
     if (err instanceof AiUnavailableError) return NextResponse.json({ error: "The AI service is unavailable right now." }, { status: 503 });
