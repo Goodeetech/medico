@@ -79,10 +79,10 @@ export const thyroid: OsceStation = {
     s(19, "further_tests", "states further steps (e.g. thyroid function tests, ultrasound, ECG)", "Noted."),
   ],
   examinerQuestions: [
-    { id: "present", question: "Please present your findings.", criterion: "Reports a diffuse smooth goitre that moves with swallowing (not with tongue protrusion), with a bruit, plus signs of hyperthyroidism (tremor, sweaty palms, tachycardia) and thyroid eye disease (exophthalmos, lid retraction, lid lag).", weight: 3 },
+    { id: "present", question: "Please present your findings.", criterion: "Key: a diffuse goitre that moves with swallowing (not with tongue protrusion), at least one sign of hyperthyroidism (e.g. tremor, tachycardia, warm sweaty palms) and at least one sign of thyroid eye disease (e.g. exophthalmos, lid lag). Optional: bruit, lid retraction, proximal myopathy.", weight: 3 },
     { id: "diagnosis", question: "What is your diagnosis?", criterion: "Graves' disease: diffuse toxic goitre with Graves' ophthalmopathy (thyrotoxicosis).", weight: 3 },
-    { id: "investigations", question: "How would you confirm it?", criterion: "TSH (suppressed) and free T4/T3 (raised); TSH-receptor antibodies; may add thyroid ultrasound or uptake scan, and ECG.", weight: 2 },
-    { id: "management", question: "What are the treatment options?", criterion: "Beta-blocker for symptoms; antithyroid drugs (carbimazole or propylthiouracil, with warning about agranulocytosis/sore throat); radioactive iodine (not in pregnancy, caution with active eye disease); thyroidectomy. Eye care and referral. Doses not required.", weight: 2 },
+    { id: "investigations", question: "How would you confirm it?", criterion: "Key: thyroid function tests (TSH and free T4/T3) and TSH-receptor antibodies. Optional: expected results (suppressed TSH, raised T4/T3), thyroid ultrasound or uptake scan, ECG.", weight: 2 },
+    { id: "management", question: "What are the treatment options?", criterion: "Key: symptom control with a beta-blocker AND the definitive options: antithyroid drugs (carbimazole or propylthiouracil), radioactive iodine and thyroidectomy (naming at least two of these three). Optional: agranulocytosis/sore-throat warning, radioiodine cautions (pregnancy, active eye disease), eye care. Doses not required.", weight: 2 },
   ],
   answerKey: "Diffuse, smooth, non-tender goitre moving with swallowing but not tongue protrusion, with a bruit; fine tremor, warm moist palms, onycholysis, sinus tachycardia 112/min, brisk reflexes, mild proximal myopathy; bilateral exophthalmos with lid retraction and lid lag. Diagnosis: Graves' disease with ophthalmopathy.",
   idealSequence: `1. Clean hands, introduce yourself, **gain consent**, sit the patient up and expose the neck.

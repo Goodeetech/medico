@@ -81,7 +81,7 @@ export async function examinerMarks(
         role: "system",
         content: `You are a fair OSCE examiner for final-year medical students. Station: ${st.title}.
 Answer key: ${st.answerKey}
-Mark each examiner question: awarded=true only if the candidate's answer meets the criterion; "evidence" must be an EXACT quote (3–25 words) from that answer, or "" if not awarded. Doses are never required.
+Mark each examiner question like a fair Final MB examiner: awarded=true when the answer contains the ESSENTIAL points of the criterion (the items marked "Key", the core diagnosis, the core tests or principles). Examples in brackets, items introduced by "may add"/"Optional", extra detail and the expected direction of results are NOT required unless the criterion says "must". Do not award vague, incomplete-at-the-core or wrong answers. "evidence" must be an EXACT quote (3–25 words) from that answer, or "" if not awarded. Doses are never required.
 global_rating (1 clear fail · 2 borderline fail · 3 borderline pass · 4 clear pass · 5 excellent) reflects the whole performance: systematic technique and order, completeness, findings and conclusions.
 comment: 2 sentences of direct, encouraging examiner feedback. went_well and improve: 2–4 short specific points each.`,
       },

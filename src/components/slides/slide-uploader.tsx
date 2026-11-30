@@ -80,6 +80,8 @@ export function SlideUploader({ subjects, defaultSlug }: { subjects: { slug: str
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ images, slideText: out[fig.slide - 1].slice(0, 3000), subject: subjectName }),
+            // A stalled request (e.g. the network dropped) skips this picture instead of holding up the deck.
+            signal: AbortSignal.timeout(75_000),
           });
           if (res.status === 402) {
             budgetHit = true;
