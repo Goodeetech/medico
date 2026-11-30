@@ -83,7 +83,8 @@ export async function getWeeklyExamStatus(userId: string): Promise<WeeklyExamSta
     .from(reviewItems)
     .where(and(eq(reviewItems.userId, userId), eq(reviewItems.itemType, "question")));
   if (n < MIN_EXAM_SIZE) return { state: "locked", studied: n, needed: MIN_EXAM_SIZE };
-  const size = Math.min(EXAM_SIZE, n);
+  // Same pool the paper is drawn from, so the card states the real number of questions.
+  const size = Math.min(EXAM_SIZE, (await examPool(userId, now)).length);
   return { state: "available", size, minutes: Math.round((size * SECONDS_PER_QUESTION) / 60) };
 }
 
@@ -158,6 +159,28 @@ export async function saveExamAnswer(userId: string, examId: string, questionId:
     .insert(weeklyExamAnswers)
     .values({ examId, userId, questionId, optionId })
     .onConflictDoUpdate({ target: [weeklyExamAnswers.examId, weeklyExamAnswers.questionId], set: { optionId, answeredAt: new Date() } });
+}
+
+/**
+ * Save several answers at once (the whole sheet is sent with "Submit", so an answer whose own save
+ * was still in flight is never lost). Invalid pairs are ignored; nothing is accepted after the grace period.
+ */
+export async function saveExamAnswers(userId: string, examId: string, answers: Record<string, string>) {
+  const exam = await ownedExam(userId, examId);
+  if (!exam || exam.submittedAt) return;
+  if (Date.now() > exam.expiresAt.getTime() + GRACE_SECONDS * 1000) return;
+  const pairs = Object.entries(answers).filter(([q]) => exam.questionIds.includes(q));
+  if (pairs.length === 0) return;
+  const valid = await db
+    .select({ id: questionOptions.id, questionId: questionOptions.questionId })
+    .from(questionOptions)
+    .where(inArray(questionOptions.id, pairs.map(([, o]) => o)));
+  const ok = pairs.filter(([q, o]) => valid.some((v) => v.id === o && v.questionId === q));
+  if (ok.length === 0) return;
+  await db
+    .insert(weeklyExamAnswers)
+    .values(ok.map(([questionId, optionId]) => ({ examId, userId, questionId, optionId })))
+    .onConflictDoUpdate({ target: [weeklyExamAnswers.examId, weeklyExamAnswers.questionId], set: { optionId: sql`excluded.option_id`, answeredAt: new Date() } });
 }
 
 /** Mark the paper (idempotent). Unanswered questions count as wrong. */

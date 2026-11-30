@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, ArrowRight, Check, CloudOff, LayoutGrid, Loader2, Timer, X } from "lucide-react";
-import { saveExamAnswerAction, submitWeeklyExamAction } from "@/app/(focus)/exam/actions";
+import { submitWeeklyExamAction } from "@/app/(focus)/exam/actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +15,22 @@ const TIER = { 1: "Recall", 2: "Why?", 3: "Case" } as const;
  * Timed weekly exam. Answers are hidden until the end (exam conditions), saved as they are
  * chosen (a reload resumes where you were), and the paper is submitted when time runs out.
  */
+const localKey = (examId: string) => `medico:exam:${examId}`;
+function readLocal(examId: string): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(localKey(examId)) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function writeLocal(examId: string, answers: Record<string, string>) {
+  try {
+    localStorage.setItem(localKey(examId), JSON.stringify(answers));
+  } catch {
+    // Private mode or storage full: the server copy still exists.
+  }
+}
+
 export function ExamPlayer({ examId, secondsLeft, questions, saved }: { examId: string; secondsLeft: number; questions: Q[]; saved: Record<string, string> }) {
   const router = useRouter();
   const [i, setI] = useState(() => Math.max(0, questions.findIndex((q) => !saved[q.id])));
@@ -33,19 +49,39 @@ export function ExamPlayer({ examId, secondsLeft, questions, saved }: { examId: 
   const answered = questions.filter((x) => answers[x.id]).length;
   const unanswered = questions.length - answered;
 
+  // Each answer is saved on its own request (keepalive: it completes even if the page is closed),
+  // and kept on the phone until the paper is marked.
   const save = useCallback(
     async (questionId: string, optionId: string) => {
-      const res = await saveExamAnswerAction({ examId, questionId, optionId }).catch(() => ({ ok: false as const, error: "offline" }));
+      const ok = await fetch(`/api/exam/${examId}/answer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId, optionId }),
+        keepalive: true,
+      })
+        .then((r) => r.ok)
+        .catch(() => false);
       setUnsaved((u) => {
         const next = new Set(u);
-        if (res.ok) next.delete(questionId);
+        if (ok) next.delete(questionId);
         else next.add(questionId);
         return next;
       });
-      return res.ok;
+      return ok;
     },
     [examId],
   );
+
+  // Coming back to the paper: restore and re-send any answer that never reached the server.
+  useEffect(() => {
+    const local = readLocal(examId);
+    const missing = Object.entries(local).filter(([q, o]) => saved[q] !== o && questions.some((x) => x.id === q));
+    if (missing.length === 0) return;
+    // One-time restore from the phone's own storage (only readable in the browser, so not during render).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAnswers((a) => ({ ...a, ...Object.fromEntries(missing) }));
+    for (const [q, o] of missing) void save(q, o);
+  }, [examId, questions, saved, save]);
 
   const submit = useCallback(() => {
     if (submittedRef.current) return;
@@ -53,16 +89,20 @@ export function ExamPlayer({ examId, secondsLeft, questions, saved }: { examId: 
     setError(null);
     startSubmit(async () => {
       try {
-        // Retry anything that failed to save (e.g. a dropped connection) before marking.
-        for (const qid of unsaved) if (answers[qid]) await save(qid, answers[qid]);
-        await submitWeeklyExamAction({ examId });
+        // The whole sheet goes with the submit, so nothing still in flight can be lost.
+        await submitWeeklyExamAction({ examId, answers });
+        try {
+          localStorage.removeItem(localKey(examId));
+        } catch {
+          // ignore
+        }
         router.replace(`/exam/${examId}/result`);
       } catch {
         submittedRef.current = false;
         setError("Couldn't submit. Check your connection and try again; your answers are saved.");
       }
     });
-  }, [answers, examId, router, save, unsaved]);
+  }, [answers, examId, router]);
 
   // Clock: counts down from the server's time left; submits automatically at zero.
   useEffect(() => {
@@ -79,7 +119,9 @@ export function ExamPlayer({ examId, secondsLeft, questions, saved }: { examId: 
   }, [submit, secondsLeft]);
 
   const choose = (optionId: string) => {
-    setAnswers((a) => ({ ...a, [q.id]: optionId }));
+    const next = { ...answers, [q.id]: optionId };
+    setAnswers(next);
+    writeLocal(examId, next);
     void save(q.id, optionId);
   };
 
