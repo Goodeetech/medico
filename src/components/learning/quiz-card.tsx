@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Lightbulb, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,8 @@ function haptic(pattern: number | number[]) {
   }
 }
 
+const noopSubscribe = () => () => {};
+
 export function QuizCard({
   question,
   onAnswer,
@@ -42,7 +44,11 @@ export function QuizCard({
   onAnswer: (optionId: string, correct: boolean, responseMs: number) => void;
   header?: React.ReactNode;
 }) {
-  const [options] = useState(() => shuffled(question.options));
+  // Shuffle once per mount, but only show the shuffled order in the browser: the server can't know the
+  // same random order, and rendering a different one there breaks hydration (React error #418).
+  const [order] = useState(() => shuffled(question.options));
+  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const options = inBrowser ? order : question.options;
   const [chosen, setChosen] = useState<string | null>(null);
   const shownAt = useRef<number | null>(null);
   useEffect(() => {
