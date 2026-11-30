@@ -30,7 +30,10 @@ export function FigureProbe() {
           <p>
             slides={out.slides} figures={out.figures.map((f) => `${f.slide}${f.scanned ? "(scanned)" : ""}:${f.images.length}img:${f.images.map((i) => Math.round(i.length / 1024)).join("+")}KB`).join(", ")}
           </p>
-          {out.figures.map((f) => f.images.map((src, k) => <img key={`${f.slide}-${k}`} src={src} alt={`slide ${f.slide}`} className="w-40 border" />))}
+          {out.figures.map((f) =>
+            // eslint-disable-next-line @next/next/no-img-element -- in-memory data URLs from the probe, not site images
+            f.images.map((src, k) => <img key={`${f.slide}-${k}`} src={src} alt={`slide ${f.slide}`} className="w-40 border" />),
+          )}
         </div>
       ) : null}
     </div>
